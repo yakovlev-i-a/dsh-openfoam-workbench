@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.9.54
+
+A dictionary comment is a claim about another case, not an instruction to this
+one. `maxDeltaT  1e-4;   // cap for u = 0.5 m/s` is true of the case it was
+written for; the user asking for 2 m/s makes the number, not the note, current.
+Agents handled that badly in two ways: before the write they treated the note as
+a competing requirement and re-derived a decision the user had already made, and
+after the write the plugin left the note in place, so the file argued with
+itself.
+
+### `openfoam_dict_set` reports the note it is about to outdate
+
+- The reply now carries `comment: {action, line, inline?, above?}` for the entry it
+  edited — the inline `// …` after the semicolon, or the unbroken `//` block
+  directly above it (a `// *****` banner is structure, and a blank line breaks the
+  attachment).
+- New parameter `comment: "keep" | "drop" | "append"` (default `keep`):
+  `drop` deletes the note, `append` keeps every original word and adds
+  `(was 1e-4; changed by openfoam_dict_set to 5e-5)`.
+- A change that touched the comment stores a snapshot of the previous file, so
+  `openfoam_dict_undo` restores the note along with the value
+  (`restoredFrom: "snapshot …"`); the snapshot is bounded to 512 KB.
+
+### Bug found while building it: an edit silently deleted the inline comment
+
+`replaceTopLevelEntry` rebuilt the line as `indent + keyword + " " + value + ";"`,
+so any inline note on that line disappeared with no mention in the reply. It now
+keeps everything after the semicolon and reuses the original whitespace between
+keyword and value, so an aligned dictionary stays aligned
+(`maxDeltaT    1e-4;` → `maxDeltaT    5e-5;`).
+
+### Instructions, not more checks
+
+- `CORE.md` gained "A comment is not an instruction": the user's value wins, say
+  once what the note claimed, close the question with `comment:"drop"`/`"append"`,
+  never re-derive the decision.
+- `docs/conventions.md` gained "A comment that contradicts the value" with the
+  three modes; the `openfoam-case-builder` skill says the same in its step 4.
+- Deliberately **not** built: a doctor rule comparing numbers inside comments with
+  the values beside them — a note mentioning a mesh size, a date or a CFL number
+  would fire on a healthy case.
+
+7 new tests (`test/dict-comments.test.mjs`); suite 361/361.
+
 ## v0.9.53
 
 Everything in a series run is repeated by hand today: copy the mother case, read

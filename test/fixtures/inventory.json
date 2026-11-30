@@ -53,7 +53,7 @@
     {
       "name": "openfoam_dict_set",
       "description": "44fa27e419a1c9f1",
-      "parameters": "e2917613d937b1fe"
+      "parameters": "7766e77353085b07"
     },
     {
       "name": "openfoam_dict_undo",
@@ -285,7 +285,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "222bacd8d90ca096"
+    "text": "b248b9cb010daa97"
   },
   "skills": [
     {

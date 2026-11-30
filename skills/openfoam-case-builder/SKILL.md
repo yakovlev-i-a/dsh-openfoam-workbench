@@ -39,6 +39,11 @@ listing — do not list directories one by one). Then:
 Ask one item, wait, apply with `edit`, mark the todo done, move on. Never fire
 5 questions at once.
 
+A comment in the dictionary is not a requirement: when it contradicts the user
+(`// must be 1 m/s` vs "use 2"), apply the user's value, mention the note once,
+and close the question with `openfoam_dict_set(..., comment: "drop")` or
+`"append"`. Asking again after the user answered is the failure this prevents.
+
 ## Step 5 — run + verify
 Pre-flight `openfoam_check(casePath)` (silent failures) → `blockMesh` →
 `checkMesh` → solver via `openfoam_run_solver_async` → `openfoam_residual_series`

@@ -43,6 +43,28 @@ every finding with its region, and accepts `region="<name>"`. `checkMesh
 -allRegions` does not exist in OpenFOAM.org — the per-region call is the only
 honest one.
 
+## A comment that contradicts the value
+
+A dictionary copied from another case carries that case's assumptions as prose:
+`maxDeltaT 1e-4;   // cap for u = 0.5 m/s`. The user asks for a different value,
+and the note suddenly argues with them. It has no authority — it is a claim about
+another geometry, another speed, another month. The user's value wins.
+
+`openfoam_dict_set` therefore reports the comment attached to the entry it just
+edited (inline on the line, or the unbroken `//` block directly above it) and
+takes `comment`:
+
+| `comment` | effect |
+|---|---|
+| `keep` (default) | the note stays; the reply says it no longer matches |
+| `drop` | the note is deleted — a stale note is worse than no note |
+| `append` | every original word stays, plus `(was 1e-4; changed by openfoam_dict_set to 5e-5)` |
+
+A change that touched the comment stores a snapshot of the previous file, so
+`openfoam_dict_undo` restores the note as well as the value. A `// *****` banner
+is structure, not a note, and a comment separated by a blank line belongs to the
+file rather than to the entry below it.
+
 ## What a function object already wrote
 
 A case often holds the answer in `postProcessing/` long before anybody
