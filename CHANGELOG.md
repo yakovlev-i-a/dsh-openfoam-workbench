@@ -1,5 +1,58 @@
 # Changelog
 
+## v0.9.46
+
+Checks, not wrappers. The third field report's actionable items, chosen so that
+each one either fixes a wrong answer or makes a silent physics mistake visible —
+plus one new tool for the trap that cost two runs.
+
+- **`read_source` and `find_source` looked in the wrong place.** Both resolved a
+  relative path against `src/` only, so the package's own examples failed:
+  `read_source("applications/modules/multicomponentFluid/setRDeltaT.C")` answered
+  `not found: /opt/openfoam14/src/applications/...` and
+  `find_source("setRDeltaT", kind="source")` found 0 candidates. `resolveSource`
+  (`lib/runtime.js`) now tries the install root first and then every root;
+  `openfoam_find_source` searches `applications/` for `kind="source"` as well.
+  Same inputs now: 199 lines read, 3 and 6 candidates.
+- **`dict_set` says why a dotted name failed.** `PIMPLE.maxDeltaT` answered only
+  "entry not found at top level". A dot is part of an OpenFOAM keyword, so the
+  error now names the block that does exist and spells the working form:
+  `The block "PIMPLE" exists, so address the key inside it: entry="PIMPLE/maxDeltaT"`.
+- **A run in a case outside `caseRoots` is reachable.** The registry scan only
+  looked under the configured roots, so a second agent's run (or a case under
+  `/media/...` with `caseRoots` pointing elsewhere) was invisible to
+  `solver_status` and `solver_stop` — and two hosts could disagree about the same
+  id. `findRunDir(cfg, id, opts)` now accepts a case path, and
+  `openfoam_solver_status`, `openfoam_solver_stop` and `openfoam_run_watch` take
+  `casePath`. Without it the answer is "no such run"; with it, the real state.
+- **The doctor catches an inlet that pushes along its own wall.** `vector-along-empty-axis`
+  only covered the 2D `empty` axis; the general case is an inlet whose velocity is
+  nearly perpendicular to the patch normal. New rule `inlet-parallel-to-patch`
+  (`lib/of-engine.js`, geometry from `patchNormal` in `lib/flowcheck.js`) fires
+  below `|U·n̂|/|U| = 0.2` and names the angle: "patch inlet: U is 90.0° from the
+  patch normal". It catches a `fixedValue` inlet that carries no flux on any mesh,
+  not only a 2D one.
+- **Reacting cases get chemistry checks.** `checkChemistry` reads
+  `chemistryProperties`, the `PIMPLE` limiters and the species convection scheme
+  and reports: `chem-ode-block-missing`, `chem-tolerances-loose` (absTol above
+  1e-8), `chem-rtol-loose` (relTol above 1e-4), `chem-initial-step-missing`,
+  `chem-alphaY-missing`, `chem-alphaY-range`, `chem-alphaTemp-missing`,
+  `chem-alphaTemp-off` (alphaTemp 1 means "off", not "off the top of the scale"),
+  and `chem-unbounded-yi` — an error, because `Gauss linear` on `div(phi,Yi_h)`
+  produces negative mass fractions. The report's real case passes with 0 findings.
+- **New tool `openfoam_lts_report`: did the gas actually advance?** With local
+  time stepping the clock and the flame are different clocks: `deltaT 0.1` with
+  `PIMPLE/maxDeltaT 1e-5` moves the gas 1e-5 s per clock step and the solid 0.1 s,
+  so a "1000 s" run is 0.1 s of flame with no crash, no NaN and no warning
+  (`lib/ltsreport.js`). The tool sums the `Flow time scale` maxima (smoothed,
+  which is what OpenFOAM applies), compares them with the clock read from
+  `Time = …` lines and with the **observed** `clockTime/steps` (the dictionary is
+  edited between runs), and returns `ok | warn | fail` with the effective flame
+  time and a hint naming `PIMPLE/maxDeltaT`. Two "successful" 1000 s runs in the
+  report were worth 10 s and 0.1 s of flame.
+- Counts: **53 → 54 tools, 11 skills, 245 → 258 tests.** `CORE.md` routes
+  "did the gas really advance?" to `lts_report`.
+
 ## v0.9.45
 
 The second code audit's two deferred minors, finished.

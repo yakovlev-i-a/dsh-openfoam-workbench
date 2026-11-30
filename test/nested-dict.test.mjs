@@ -121,3 +121,15 @@ test('dict_set writes PIMPLE/maxDeltaT, refuses a missing block, and undoes it',
     assert.doesNotMatch(readFileSync(join(dir, 'system/fvSolution'), 'utf8'), /maxDeltaT/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('a dot-separated path is refused with the slash form spelled out', async () => {
+  const { root, dir } = makeCase()
+  try {
+    const tools = mount(root)
+    // A dot is part of an OpenFOAM keyword, so `PIMPLE.maxDeltaT` is one name.
+    const r = await tools.openfoam_dict_set.execute({ casePath: dir, file: 'fvSolution', entry: 'PIMPLE.maxDeltaT', value: '0.01' })
+    assert.equal(r.ok, false)
+    assert.match(r.error, /entry not found at top level: PIMPLE\.maxDeltaT/)
+    assert.match(r.hint, /entry="PIMPLE\/maxDeltaT"/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

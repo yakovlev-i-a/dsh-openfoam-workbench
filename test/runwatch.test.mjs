@@ -154,3 +154,27 @@ test('steady detection reads system/<region>/fvSchemes and system/fvSchemes', ()
     assert.equal(steadyFrom(join(root, 'empty'), ['fluid']), null)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('a run in a case outside caseRoots is reachable when casePath is given', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-runs-out-'))
+  const caseDir = join(root, 'deep', 'case')
+  const runs = join(caseDir, '.openfoam-runs')
+  mkdirSync(runs, { recursive: true })
+  const log = join(runs, 'stage.log')
+  writeFileSync(log, 'Time = 0.1\nsolving for p, Initial residual = 1e-05, Final residual = 1e-08, No Iterations 2\nEnd\n\nFinalising parallel run\n')
+  writeFileSync(join(runs, 'runOUTSIDE.json'), JSON.stringify({ id: 'runOUTSIDE', casePath: caseDir, runsDir: runs, log, argv: ['mpirun', '-np', '2', 'foamRun', '-parallel'], command: 'mpirun -np 2 foamRun -parallel', pid: 0, startedAt: Date.now() - 1000, status: 'running' }))
+  try {
+    resetRunDirCache()
+    // the configured caseRoots do not contain this case: the scan cannot find it
+    const tools = mount({ caseRoots: [join(root, 'elsewhere')], runsDir: null })
+    const blind = await tools.openfoam_solver_status.execute({ run_id: 'runOUTSIDE' })
+    assert.equal(blind.ok, false)
+    assert.match(blind.error, /no such run/)
+    resetRunDirCache()
+    const seen = await tools.openfoam_solver_status.execute({ run_id: 'runOUTSIDE', casePath: caseDir })
+    assert.equal(seen.ok, true)
+    assert.equal(seen.logState, 'finished')
+    assert.equal(seen.status, 'success')
+    assert.equal(seen.lastTime, 0.1)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

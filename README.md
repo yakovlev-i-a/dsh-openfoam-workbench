@@ -1,13 +1,13 @@
 # OpenFOAM Workbench (dsh-openfoam-workbench)
 
-A native **DeepSeek Harness** plugin for OpenFOAM: 53 tools and 11 on-demand
+A native **DeepSeek Harness** plugin for OpenFOAM: 54 tools and 11 on-demand
 skills for case setup, inspection, meshing, solver development, multi-region CHT
 runs, durable background jobs, off-screen renders, paper reproduction and an
 experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.45 · 53 tools · 11 skills · 245 tests** · validated on **OpenFOAM 14**
+**v0.9.46 · 54 tools · 11 skills · 258 tests** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -130,13 +130,16 @@ defaultDistribution: org
 
 ## What you get
 
-- **Tools** (`openfoam_*`, 53): env/version, tutorials, solver clone/build/smoke,
+- **Tools** (`openfoam_*`, 54): env/version, tutorials, solver clone/build/smoke,
   durable async runs (`run_solver_async` → `run_list` / `solver_status` /
   `run_watch`), progress, ETA and the final verdict (`solve_verify`), meshing (STL → blockMesh/snappy → checkMesh), renders (inline
   PNG, multi-region), verification (`solve_verify`, `mesh_verify`), case editing
   (`dict_set`, `clean`), `0/` fields for a new mesh (`fields_from_template`) and
-  zone values (`set_fields`), doctor checks, error diagnosis, flux checking
-  (`flow_check`), papers, experience, and a usage self-audit. Verdicts on huge logs read only the tail (`logTailBytes`, 4 MB
+  zone values (`set_fields`), doctor checks (including "the inlet velocity lies in
+  its own patch", loose chemistry tolerances and unbounded species convection),
+  error diagnosis, flux checking (`flow_check`), the local-time-stepping report
+  (`lts_report`: how much flame time the clock really bought), papers, experience,
+  and a usage self-audit. Verdicts on huge logs read only the tail (`logTailBytes`, 4 MB
   by default) instead of the whole file.
 - **Skills** (`SKILL.md`, load on demand, 11): case-builder, cht, lts-ch,
   solver-development, code-modify, meshing, mesh-independence, stats (single case
@@ -222,7 +225,7 @@ carry lineage, stated precisely:
 - **Dictionary parser and doctor checks** — `lib/of-engine.js` is a port of
   [dsh-openfoam-doctor](https://github.com/bushizhanghan/dsh-openfoam-doctor) (MIT):
   the OpenFOAM dictionary parser, the silent-failure rules, the checkMesh and
-  run-log parsers. This plugin extends it (region-aware checks, 31 rules, fixes)
+  run-log parsers. This plugin extends it (region-aware checks, 50 rules, fixes)
   and ships its licence in `licenses/`.
 - **Experience format and operation coverage** — the experience-card schema and the
   "inspect → plan → run → verify" coverage were inspired by

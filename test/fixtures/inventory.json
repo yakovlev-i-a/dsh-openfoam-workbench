@@ -131,6 +131,11 @@
       "parameters": "050ee4d572bdde69"
     },
     {
+      "name": "openfoam_lts_report",
+      "description": "39ccba1174bab39c",
+      "parameters": "ab2dcbc8ea289caa"
+    },
+    {
       "name": "openfoam_mesh_plan",
       "description": "588b917c52cfc46f",
       "parameters": "b64347fdceeac7bc"
@@ -203,7 +208,7 @@
     {
       "name": "openfoam_run_watch",
       "description": "a67c8a0d542fe305",
-      "parameters": "ab506a21b9492ac6"
+      "parameters": "2cd1d17d30605e79"
     },
     {
       "name": "openfoam_set_fields",
@@ -228,12 +233,12 @@
     {
       "name": "openfoam_solver_status",
       "description": "c5f858b47ee8df0a",
-      "parameters": "dffb37dbcca421f1"
+      "parameters": "c2a4bdccd274c583"
     },
     {
       "name": "openfoam_solver_stop",
       "description": "5bac54312fc1277a",
-      "parameters": "dffb37dbcca421f1"
+      "parameters": "04632376103e2979"
     },
     {
       "name": "openfoam_source_search",
@@ -270,7 +275,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "aa5a3255c1fbc454"
+    "text": "7005fb415c1eb12a"
   },
   "skills": [
     {

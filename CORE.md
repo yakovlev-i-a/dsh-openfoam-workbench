@@ -32,7 +32,8 @@ tools to inspect, set up, run and verify cases.
   axis) -> openfoam_flow_check; pictures -> openfoam_render + read_image.
 - runs -> openfoam_run (short) / openfoam_run_solver_async (long, incl.
   `mpirun -np N foamMultiRun`); progress/ETA/verdict -> openfoam_solve_verify;
-  wait -> openfoam_run_watch; STL -> openfoam_stl_generate.
+  wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
+  openfoam_lts_report; STL -> openfoam_stl_generate.
 
 ## When a tool returns a dead end
 Read its `hint` / `available` / `next`, try the narrower call it suggests, and say

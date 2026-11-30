@@ -102,6 +102,36 @@ Both work for single- and multi-region cases; a compressible or reacting case is
 allowed a mass imbalance up to 5 % (density and composition change store mass in
 the domain), an incompressible one must balance to a fraction of a percent.
 
+The same failure exists without an `empty` axis: an inlet whose velocity lies *in*
+the plane of its own patch pushes nothing through it. `check` therefore also runs
+`inlet-parallel-to-patch` (warn) on every `fixedValue`-style velocity inlet — it
+takes the patch normal from the face geometry and reports the angle, e.g. "patch
+inlet: U is 90.0° from the patch normal". `flow_check` remains the authoritative
+answer, because only the written flux knows what the mesh really saw.
+
+## Reacting cases
+
+`check` reads `constant/[<region>/]chemistryProperties`, the `PIMPLE` limiters in
+`system/[<region>/]fvSolution` and the species convection in `fvSchemes`. It warns
+about loose ODE tolerances (absTol above 1e-8, relTol above 1e-4), a missing
+`initialChemicalTimeStep`, a missing `alphaY` (the composition limiter is then off)
+and `alphaTemp 1` (which means the temperature limiter is off, not "off the top of
+the scale"), and it raises an **error** for unbounded species convection
+(`div(phi,Yi_h) Gauss linear` gives negative mass fractions). A chemistry crash is
+often a bare `signal 8` with no `FOAM FATAL` line at all — `openfoam_diagnose_error`
+knows the `mpirun … exited on signal` form.
+
+```text
+openfoam_lts_report(run_id: "run…")   # or log_path: "stage1.log"
+```
+
+With local time stepping the clock and the flame are different clocks: `deltaT 0.1`
+with `PIMPLE/maxDeltaT 1e-5` advances the gas 1e-5 s per clock step while the solid
+advances 0.1 s. Nothing crashes, nothing warns, and a "1000 s" run can be 0.1 s of
+flame. `openfoam_lts_report` sums the `Flow time scale` maxima, compares them with
+the clock and with the observed step (`clockTime/steps`, because the dictionary is
+edited between runs) and returns `ok | warn | fail` plus the effective flame time.
+
 ## A long run needs a watchdog, not hope
 
 `openfoam_run_solver_async` puts the process in the workbench registry, not in the
@@ -113,6 +143,8 @@ the turn ends nobody polls, and a 33-minute CHT stage can finish unnoticed.
   `reason` + `firstErrorLine` on failure. Call it again for another window.
 - If the turn has to end, launch a real background job that waits on the log —
   that is what produces a job-finished notification.
+- A run in a case outside `caseRoots` needs `casePath` on `solver_status`,
+  `solver_stop` and `run_watch` — otherwise the registry scan cannot see it.
 - `openfoam_solver_status` reconciles the registry with the log (`logVerdict`,
   `lastTimeFromLog`, `endTimeReached`): a run whose log ends with `End` is reported
   as finished even when the registry record still says `interrupted`, and a

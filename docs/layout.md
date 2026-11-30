@@ -29,11 +29,12 @@ lib/presentation.js pvpython renders, inline images, cards, tables
 lib/impact.js       write-impact classification for dict_set
 lib/routing-guard.js  reads Bash calls that bypass the plugin's own tools
 lib/escalations.js  short-lived audited exceptions to that policy
-lib/of-engine.js    dict parser + 31 silent-failure rules (MIT, see below)
+lib/of-engine.js    dict parser + 50 silent-failure rules (MIT, see below)
 lib/of-case.js      multi-region model: regions, dict paths, whitelist, progress
 lib/flowcheck.js    boundary flux read from the written phi files (flux check, empty axis)
 lib/fields.js       field min/max read from the written field files (no utility)
 lib/fieldwrite.js   0/ rewritten for a new mesh, setFieldsDict text (fields_from_template, set_fields)
+lib/ltsreport.js    local time stepping: the effective flame time behind the clock (lts_report)
 lib/scaffold*.js    dictionaries for incompressible / compressible / CHT cases
 lib/meshlib.js      STL helpers + blockMesh/snappy plan writer
 lib/caselib.js      four-step contract extraction, case facts, contract audit
