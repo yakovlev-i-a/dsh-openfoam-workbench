@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.9.47
+
+One skill for the numerics, and a rule for the coefficient that looks bounded
+but is not.
+
+- **New skill `openfoam-schemes`** (12 skills): which sub-dictionary owns each
+  term, the advection menu and what `bounded` is really for, the limiter
+  coefficient, the multivariate group, `snGrad`/`laplacian` versus mesh
+  non-orthogonality, and how to verify a scheme change on a number instead of a
+  picture. Written against the org-14 sources and the CFD Direct user guide's
+  numerical-schemes chapter, not from memory.
+- **`limitedLinear k` is not "k is an accuracy knob in the useful direction".**
+  The limiter is `max(min(2r/k, 1), 0)` (`limitedLinear.H:76,95`), so `k = 1` is
+  the *strongest* limiting and `k → 0` tends to central differencing. The extreme
+  `k = 0` is not pure `linear` either: `2/small` makes ψ = 1 wherever the gradient
+  ratio is positive and ψ = 0 where it is negative, i.e. a sign switch that is
+  central on a monotone front and upwind at every extremum — the reason it can
+  look both accurate and free of undershoots.
+- **New doctor rule `chem-limiter-near-central`** (warn): a species/enthalpy
+  convection entry in the `limitedLinear` family with a coefficient of 0.25 or
+  less. It fires for `0`, `0.1`, `0.25`, in the plain, `V`, `01` and `bounded`
+  forms, and stays silent for `0.3` and `1`. The detail text explains the blend
+  and names `limitedLinear 1` / `limitedLinear01 1` as the bounded alternatives;
+  a deliberately unbounded benchmark is a legitimate choice, so it is a warning
+  with the mechanism, not an error.
+- `openfoam_check` therefore distinguishes the two different mistakes:
+  `chem-unbounded-yi` (error, `Gauss linear` and friends) and
+  `chem-limiter-near-central` (warn, a limiter that has been dialled out).
+- Counts: **54 tools, 11 → 12 skills, 258 → 259 tests.** No tool was added; the
+  new surface is text plus one rule.
+
 ## v0.9.46
 
 Checks, not wrappers. The third field report's actionable items, chosen so that

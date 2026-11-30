@@ -177,3 +177,16 @@ test('a log without LTS lines is refused, not guessed', () => {
   assert.equal(r.ok, false)
   assert.match(r.error, /not an LTS run/)
 })
+
+test('a limiter coefficient that is nearly central is reported, k = 1 is not', () => {
+  const schemes = (s) => chemCase({ schemes: `FoamFile { class dictionary; object fvSchemes; }\ndivSchemes\n{\n    div(phi,Yi_h)   ${s};\n}\n` })
+  assert.deepEqual(checkChemistry(schemes('Gauss limitedLinear 1')), [])
+  assert.deepEqual(checkChemistry(schemes('Gauss limitedLinear 0.5')), [])
+  const zero = checkChemistry(schemes('Gauss limitedLinear 0'))
+  assert.deepEqual(zero.map((f) => f.rule), ['chem-limiter-near-central'])
+  assert.match(zero[0].title, /nearly central/)
+  assert.match(zero[0].detail, /tends to central|nearly central|central differencing/)
+  // the vector form and the bounded prefix take the same coefficient
+  assert.equal(checkChemistry(schemes('bounded Gauss limitedLinearV 0.1')).length, 1)
+  assert.equal(checkChemistry(schemes('Gauss limitedLinearV 1')).length, 0)
+})

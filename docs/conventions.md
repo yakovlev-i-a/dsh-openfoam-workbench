@@ -117,7 +117,15 @@ about loose ODE tolerances (absTol above 1e-8, relTol above 1e-4), a missing
 `initialChemicalTimeStep`, a missing `alphaY` (the composition limiter is then off)
 and `alphaTemp 1` (which means the temperature limiter is off, not "off the top of
 the scale"), and it raises an **error** for unbounded species convection
-(`div(phi,Yi_h) Gauss linear` gives negative mass fractions). A chemistry crash is
+(`div(phi,Yi_h) Gauss linear` gives negative mass fractions).
+
+A limiter coefficient is the other half of that check. `limitedLinear k` returns
+$\psi=\max(\min(2r/k,1),0)$, so $k=1$ is the *strongest* limiting and $k\to0$
+tends to central differencing; at $k=0$ the scheme becomes a sign switch — central
+where the gradient ratio is positive, upwind at every extremum. Because the family
+still looks bounded, that setting uses to be mistaken for "accurate but safe".
+`check` reports it as `chem-limiter-near-central` (warn) below 0.25, and the
+`openfoam-schemes` skill explains the whole menu with the source references. A chemistry crash is
 often a bare `signal 8` with no `FOAM FATAL` line at all — `openfoam_diagnose_error`
 knows the `mpirun … exited on signal` form.
 

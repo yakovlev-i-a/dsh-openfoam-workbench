@@ -307,6 +307,10 @@
       "description": "68a59bb30fe00f38"
     },
     {
+      "name": "openfoam-schemes",
+      "description": "965de542e3c23851"
+    },
+    {
       "name": "openfoam-self-evolution",
       "description": "ce40fabd3427f237"
     },
