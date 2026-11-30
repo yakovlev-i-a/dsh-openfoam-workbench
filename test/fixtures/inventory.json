@@ -11,6 +11,11 @@
       "parameters": "a8ccee8efc1baa0b"
     },
     {
+      "name": "openfoam_case_clone",
+      "description": "9a3610d462c25fe0",
+      "parameters": "7647319e68d4a31f"
+    },
+    {
       "name": "openfoam_case_scaffold",
       "description": "f282234e2d31d750",
       "parameters": "5617d661621fe03e"
@@ -23,7 +28,7 @@
     {
       "name": "openfoam_clean",
       "description": "5352936a28024a51",
-      "parameters": "96ea45555f74d17f"
+      "parameters": "1e1fc8f142d1baaa"
     },
     {
       "name": "openfoam_clone_solver",
@@ -116,6 +121,11 @@
       "parameters": "ccff37edeeac45ab"
     },
     {
+      "name": "openfoam_fo_series",
+      "description": "093839c9662e2b67",
+      "parameters": "e25ecbc3627554f2"
+    },
+    {
       "name": "openfoam_inspect_case",
       "description": "660490d2f454f2d0",
       "parameters": "1f0326ac07d4c860"
@@ -143,7 +153,7 @@
     {
       "name": "openfoam_mesh_verify",
       "description": "6c9d493dbe301408",
-      "parameters": "0b484f6f68ad66a6"
+      "parameters": "b4f4b91096534f1f"
     },
     {
       "name": "openfoam_paper_extract",
@@ -275,7 +285,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "3927bc82a950d567"
+    "text": "222bacd8d90ca096"
   },
   "skills": [
     {

@@ -43,6 +43,42 @@ every finding with its region, and accepts `region="<name>"`. `checkMesh
 -allRegions` does not exist in OpenFOAM.org — the per-region call is the only
 honest one.
 
+## What a function object already wrote
+
+A case often holds the answer in `postProcessing/` long before anybody
+post-processes it: `surfaceFieldValue` fluxes, `forceCoeffs`, `probes`,
+`wallShearStress`, `graph`/`sets` lines. `openfoam_fo_series` reads those `.dat`
+files directly — no utility, so it works on a read-only, decomposed or reacting
+multi-region case whose physics `foamPostProcess` cannot construct:
+
+```text
+fo_series(casePath, function: "inletFlux")          -> columns + series
+fo_series(casePath, function: "inletFlux", field: "sum(phi)", from: 0.5)
+fo_series(casePath, function: "forces", format: "csv", maxPoints: 500)
+fo_series(casePath)                                 -> what exists under postProcessing/
+```
+
+Two traps this tool removes: a restart writes a new `<startTime>` directory, so a
+naive reader sees three short series instead of one history (`fo_series` merges
+them and the later start time wins on a repeated time), and `foamPostProcess
+-func` puts the *case's* dictionaries in scope — `-dict` only changes which
+dictionary is read, not that `system/functions` and `#includeFunc` are loaded.
+For a line profile `graph`/`sets` is the writer that works: OpenFOAM 14 spells the
+uniform sample line `type lineUniform` (v13 and earlier: `type uniform`).
+
+## Copying and cleaning a series
+
+`openfoam_case_clone` duplicates a case — the mother of a series, a reference
+run, a colleague's case — from anywhere readable into `caseRoots[0]`, carrying
+`0/`, `constant/` and `system/` and never `processor*`, `.openfoam-runs`, `VTK`
+or logs; `times: true` adds the numeric time directories and `postProcessing/`.
+`openfoam_clean` takes `cases: [...]` for the whole series: one dry run, one
+summary, a per-case verdict, and a read-only or missing case does not abort the
+rest. A bare mesh directory (a script wrote `constant/polyMesh`, no case around
+it) goes to `openfoam_mesh_verify(polyMeshPath)` — a temporary skeleton links the
+mesh in, so checkMesh runs both region- and flag-wise as usual and the caller's
+directory is only read.
+
 ## Case libraries (custom `.so`)
 
 A case can ship its own compiled library — a custom `fvMeshTopoChanger`, an

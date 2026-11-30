@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.9.53
+
+Everything in a series run is repeated by hand today: copy the mother case, read
+what a function object already wrote, clean five cases, judge a mesh a script
+left behind. Four small changes, two new tools.
+
+- **`openfoam_fo_series`** reads `postProcessing/` directly — the `.dat` files a
+  `surfaceFieldValue`, `forceCoeffs`, `probes`, `wallShearStress` or `graph` wrote.
+  No utility runs, so it works on a read-only, decomposed or reacting
+  multi-region case whose physics `foamPostProcess` cannot construct. A restart
+  leaves several `<startTime>` directories; they are merged into one history with
+  the later start time winning on a repeated time. Call it without `function` to
+  see what exists, with `format: "csv"` to get text, with `from`/`to`/`field`/
+  `maxPoints` to narrow (both ends are kept when downsampling).
+- **`openfoam_case_clone`** copies any readable case into `caseRoots[0]` — the
+  mother of a series, a reference run, a colleague's case — carrying `0/`,
+  `constant/` and `system/`, and never `processor*`, `.openfoam-runs`, VTK or
+  logs. `times: true` adds the numeric time directories and `postProcessing/`.
+  It refuses to leave `caseRoots`, to overwrite without `force`, or to nest a
+  clone inside its own source.
+- **`openfoam_clean(cases: [...])`** applies the same `what` to a whole series in
+  one call: dry run by default, one summary, a per-case verdict, and a read-only
+  or missing case no longer aborts the rest.
+- **`openfoam_mesh_verify(polyMeshPath)`** judges a bare mesh directory (a script
+  wrote `constant/polyMesh`, no case around it): a temporary skeleton links the
+  mesh in, checkMesh runs as usual, the skeleton is removed and the caller's
+  directory is only read.
+- **`lib/foio.js`** holds the reader: path attribution (region, function, start
+  time), `#`-header column handling, restart merge, downsampling.
+- **Tests**: `test/foio.test.mjs` (8) and `test/clone-clean.test.mjs` (6).
+- Two bugs of my own, caught before release: the clone predicate skipped `0/`
+  (a clone without fields), and `SKIP` also matched `postProcessing`, so
+  `times: true` never carried it.
+
 ## v0.9.52
 
 A restart was a silent hole in the watchdog: the job object and its poll loop die

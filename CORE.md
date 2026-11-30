@@ -25,7 +25,8 @@ tools to inspect, set up, run and verify cases.
   build one from scratch (incompressible laminar) -> openfoam_case_scaffold;
   which case is this -> openfoam_inspect_case (facts: true).
 - before a run -> openfoam_check; a failure -> openfoam_diagnose_error;
-  mesh -> openfoam_mesh_verify; field min/max -> openfoam_field_stats;
+  mesh -> openfoam_mesh_verify (polyMeshPath for a bare mesh); field min/max -> openfoam_field_stats;
+  what a function object wrote -> openfoam_fo_series; copy a case -> openfoam_case_clone;
   new mesh, old per-cell `0/` -> openfoam_fields_from_template;
   composition / zones -> openfoam_set_fields;
   "does the case move fluid?" (deceptive clean run, 2D inlet across the empty
