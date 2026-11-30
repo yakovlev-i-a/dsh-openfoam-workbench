@@ -7,6 +7,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { logTailSource, progressLine, runOutcome, startRunJob } from '../lib/jobs-bridge.js'
+import runTools from '../lib/tools/run.js'
 
 const scratch = () => mkdtempSync(join(tmpdir(), 'ofw-jobs-'))
 
@@ -214,4 +215,17 @@ test('a registry that returns no id is reported', () => {
   })
   assert.equal(res.ok, false)
   assert.match(res.reason, /returned no job id/)
+})
+
+test('run_watch no longer tells the agent to build its own bash watchdog', () => {
+  const tools = runTools({ cfg: {}, getJobs: () => undefined })
+  const watch = tools.find((t) => t.name === 'openfoam_run_watch')
+  assert.ok(watch)
+  const text = String(watch.description || '')
+  assert.doesNotMatch(text, /Bash background job/i)
+  assert.match(text, /harness job/)
+  assert.match(text, /wakes you/)
+  // the async tool advertises the same contract
+  const async_ = tools.find((t) => t.name === 'openfoam_run_solver_async')
+  assert.match(String(async_.description || ''), /harness (background )?job/)
 })

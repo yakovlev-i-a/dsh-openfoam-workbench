@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.9.49
+
+One sentence that pointed the wrong way.
+
+- **`openfoam_run_watch` no longer advises a hand-made bash watchdog.** Since
+  v0.9.48 a run started by `openfoam_run_solver_async` is a harness job whose
+  settlement wakes an idle agent, so its timeout note now says exactly that:
+  end the turn instead of waiting, and come back to `run_watch` only when you
+  want another window of output inside the same turn. The tool description
+  keeps its real job — wait now, get the verdict — and drops "use it for
+  anything longer than a couple of minutes", which had become false advice.
+- A test pins the wording, so the workaround cannot creep back into the
+  description of a tool whose job it now is to be optional.
+
 ## v0.9.48
 
 A long run stops being a number you poll and becomes a job the harness watches.
