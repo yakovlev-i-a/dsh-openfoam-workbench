@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.9.50
+
+The checks were reading the wrong directory on a multi-region case.
+
+- **`regionPath` knew about `system/` and `constant/` but not `0/`.** A check
+  that asked for `0/U` of region `fluid` was handed `<case>/0/U`, which does not
+  exist on a split case, so `readCaseDict` returned `null` and the check
+  finished silently: `inlet-parallel-to-patch` and `vector-along-empty-axis`
+  could never fire on a CHT case, and `openfoam_flow_check` fell back to
+  guessing inlet/outlet roles from the flux sign instead of reading the
+  velocity boundary condition. `regionPath` now prefixes `system/`, `constant/`,
+  `0/`, `0.orig/` and `0_orig/` with the region; verified on a real CHT case,
+  `readCaseDict('0/U', 'fluid')` returns the parsed field with its seven
+  boundary conditions where it used to return `null`.
+- **A single-region mesh now serves as the fallback for a region lookup.**
+  `readMeshGeometry` (`lib/flowcheck.js`) asked only `constant/<region>/polyMesh`,
+  so a caller that passed a region for a case whose mesh was never split got no
+  normal and the inlet check did nothing. It now tries the region mesh and then
+  `constant/polyMesh`, the same rule `boundaryPatches` already followed.
+- Both are pinned by a new test: a synthetic `constant/fluid/polyMesh` case with
+  `U = (0 0 1)` must raise `inlet-parallel-to-patch`, `U = (1 0 0)` must not,
+  and the single-region shape must still be found through the fallback.
+- **Sixty internal exports became internal.** `scan2.mjs` (in the audit
+  scratchpad) collected every `export` and searched for its token in the rest of
+  `lib/`, `test/` and `client.js`: 60 symbols are referenced only inside their
+  own file. They keep their callers; only the `export` keyword went. The
+  loader contract in `lib/index.js` (`name`, `inject`, `Config`, `apply`) is
+  untouched.
+- **`runSnapshot` no longer depends on a warmed cache.** `logTailFile`,
+  `logFinished`, `logMtime` and `logState` now take `opts` and forward it to
+  `runLogPath`, and `runSnapshot` passes `casePath` through all of them; before,
+  only the first `readRun` warmed the module-global run-directory map and every
+  later log read relied on it. `openfoam_run_watch` also passes `casePath` to
+  `runLogPath` directly.
+
 ## v0.9.49
 
 One sentence that pointed the wrong way.

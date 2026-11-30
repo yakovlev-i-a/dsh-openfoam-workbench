@@ -65,6 +65,27 @@ test('a partly oblique inlet (20–30°) is still caught, 60° is not', () => {
   assert.equal(checkInletDirection(plateCase('0.17 0.98 0')).length, 1)
 })
 
+/** The same plate, but multi-region: everything sits under `<root>/fluid/`. */
+function regionPlateCase(uValue) {
+  const c = dir()
+  write(join(c, 'constant/fluid/polyMesh/points'), PLATE.points)
+  write(join(c, 'constant/fluid/polyMesh/faces'), PLATE.faces)
+  write(join(c, 'constant/fluid/polyMesh/boundary'), PLATE.boundary)
+  write(join(c, '0/fluid/U'), `FoamFile { class volVectorField; object U; }\n\ndimensions [0 1 -1 0 0 0 0];\ninternalField   uniform (${uValue});\n\nboundaryField\n{\n    inlet\n    {\n        type            fixedValue;\n        value           uniform (${uValue});\n    }\n}\n`)
+  return c
+}
+
+test('a multi-region case reads 0/<region>/U, not 0/U', () => {
+  // Fields of a CHT case live in 0/<region>/; reading 0/U returned null and the
+  // whole inlet check went silent on exactly the cases it was written for.
+  const bad = checkInletDirection(regionPlateCase('0 0 1'), 'fluid')
+  assert.equal(bad.length, 1)
+  assert.equal(bad[0].rule, 'inlet-parallel-to-patch')
+  assert.deepEqual(checkInletDirection(regionPlateCase('1 0 0'), 'fluid'), [])
+  // region given but no region-prefixed field: fall back to the single-region file
+  assert.equal(checkInletDirection(plateCase('0 0 1'), 'fluid').length, 1)
+})
+
 // ------------------------------------------------------------------ chemistry
 const CHEM_GOOD = `FoamFile { class dictionary; object chemistryProperties; }
 chemistry       on;
