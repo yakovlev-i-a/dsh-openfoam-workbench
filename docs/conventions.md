@@ -159,6 +159,13 @@ settlement notice wakes an idle agent by itself. The reply carries both ids —
   `openfoam_solver_stop(runId)`.
 - Without the `jobs` service (a minimal profile, or a headless call with no agent
   identity) the reply says so in `jobNote` and the registry-only flow applies.
+- A job object lives in the host process, so a restart (every plugin upgrade)
+  would otherwise leave the solver running with nobody watching. The run record
+  carries its `owner`, and the next host **adopts** every record still marked
+  `running` before it reconciles the registry: the run is watched again, and one
+  that ended while the host was down settles on the first tick and delivers the
+  notice it owed. `adoptRuns: false` turns this off, and adoption is capped at
+  eight runs per mount.
 - A run in a case outside `caseRoots` needs `casePath` on `solver_status`,
   `solver_stop` and `run_watch` — otherwise the registry scan cannot see it.
 - `openfoam_solver_status` reconciles the registry with the log (`logVerdict`,

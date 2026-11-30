@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.9.52
+
+A restart was a silent hole in the watchdog: the job object and its poll loop die
+with the host, the solver keeps running, and the record on disk stays `running`
+while nobody is watching.
+
+- **The run record now carries `owner`.** `startSolverRun` takes the agent id and
+  `openfoam_run_solver_async` passes it, so a later process knows who to notify.
+  A record written before this release has no owner and is skipped explicitly.
+- **The next host adopts what it finds.** `lib/jobs-bridge.js` gained
+  `adoptLiveRuns(cfg, jobs)`: it reads every record still marked `running`,
+  registers it again with the stored owner, log and run id, and stores the new
+  `jobId`. The mount calls it **before** `reconcileAll`, because reconcile would
+  quietly mark the run finished and the agent would never hear about it.
+- **The claim that a finished run still owes a notice.** Adoption does not
+  require a live pid: a run that ended (or crashed) while the host was down is
+  adopted too, settles on the first tick and delivers the notice it owed —
+  `completed` when the log ends with `End`, `failed` when the process died
+  without it. Without this, a restart was indistinguishable from success.
+- **Limits.** At most eight adoptions per mount, so a busy registry cannot flood
+  the job list; `adoptRuns: false` disables the whole path; a record without an
+  owner is reported in `skipped` rather than guessed at.
+- **`test/adoption.test.mjs`** (8 tests): an adopted run settles `completed` and
+  the record gains `jobId` and `success`; a dead pid whose log ends with `End`
+  still settles `completed`; a dead pid without `End` settles `failed`; a record
+  without owner is skipped; a finished record is left alone; the cap holds; a
+  missing `jobs` service is a no-op; and mounting the plugin adopts a leftover
+  run through the real `apply(...)` path.
+- Suite **340/340**, `scripts/check-dead-exports.mjs` clean, no tool added: the
+  fix is lifecycle, not surface.
+
 ## v0.9.51
 
 A rule that cannot fire reads as coverage. This release makes every rule prove
