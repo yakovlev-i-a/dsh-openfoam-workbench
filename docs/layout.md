@@ -29,7 +29,7 @@ lib/presentation.js pvpython renders, inline images, cards, tables
 lib/impact.js       write-impact classification for dict_set
 lib/routing-guard.js  reads Bash calls that bypass the plugin's own tools
 lib/escalations.js  short-lived audited exceptions to that policy
-lib/of-engine.js    dict parser + 50 silent-failure rules (MIT, see below)
+lib/of-engine.js    dict parser + 49 silent-failure rules, one fixture per rule (MIT, see below)
 lib/of-case.js      multi-region model: regions, dict paths, whitelist, progress
 lib/flowcheck.js    boundary flux read from the written phi files (flux check, empty axis)
 lib/fields.js       field min/max read from the written field files (no utility)
@@ -44,10 +44,12 @@ lib/knowledge.js    solver classification + error patterns + diagnosis
 lib/paperlib.js     PDF/paper extraction helpers
 lib/explib.js       experience cards + learned error patterns
 lib/settings-schema.js  native schemastery Config for Settings → Plugins
-lib/tools/*.js      one factory per group (65 tools)
+lib/tools/*.js      one factory per group (54 tools)
 client.js           browser half: the mark on tool and skill rows
-skills/  test/  scripts/  locale/   SKILL.md × 11 · 196 tests · release+golden · en/ru
+skills/  test/  scripts/  locale/   SKILL.md × 12 · 332 tests · release+golden · en/ru
 inline-icon.svg     source of the row mark (make-icon-mask.mjs inlines it)
 icon.png / icon.svg plugin icon: 512×512 PNG for the catalog, vector source
 test/golden/        cases, expected values and stored meshes
+test/rule-coverage.test.mjs  every doctor rule must fire on its own fixture
+scripts/check-dead-exports.mjs  fails on an export nothing else references (also a CI step)
 ```

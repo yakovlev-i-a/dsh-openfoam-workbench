@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.9.51
+
+A rule that cannot fire reads as coverage. This release makes every rule prove
+that it can.
+
+- **`test/rule-coverage.test.mjs` demands a fixture per rule.** It extracts the
+  rule ids from `lib/of-engine.js` (`F('id', …)`, capitals included — the first
+  attempt used `[a-z0-9-]` and could not see `chem-alphaY-missing`) and fails
+  when one has no fixture, when a fixture names a rule that no longer exists,
+  and when a rule fires without a title, a detail and a fix. 49 rules, 49 cases.
+- **Two rules had never fired in any case, and the new test found both:**
+  - `unbounded-scalar-advection` tested the scheme against `/Gauss linear;/`,
+    but a parsed dictionary value never carries the semicolon, so the condition
+    was always false. It is now `/^Gauss\s+linear\b/i` and fires on
+    `div(phi,k) Gauss linear;` as it was meant to.
+  - `coupled-bc-on-wall` required the boundary type to *start* with `coupled`
+    or `mapped`, while the com interface type is
+    `compressible::turbulentTemperatureCoupledBaffleMixed` — the exact trap the
+    rule exists for. The test is now a case-insensitive substring search; the
+    interface patches themselves stay exempt because their mesh type is
+    `mappedWall`.
+- **`openfoam_check` now says what it could not check.** `checkCase` threads a
+  `skip(rule, reason)` callback into the two checks that need the mesh and the
+  velocity field; the tool collects those reasons and returns `skipped` plus a
+  note, because an empty findings list used to mean both "clean" and "could not
+  read the mesh". A case with no `0/U` at all stays silent — a solid region has
+  no velocity field, and noise there is not information.
+- **`scripts/check-dead-exports.mjs`, also a CI step.** It collects every
+  `export` under `lib/` and fails when no other file mentions the name; the
+  loader contract in `lib/index.js` is whitelisted. The sweep that produced it
+  removed 60 internal exports in v0.9.50 — this keeps them from coming back.
+  Verified against a temp tree (a real use survives, a substring such as
+  `timerValue` does not count as a use of `timer`).
+- Verified on the real CHT case: with regions passed, `openfoam_check` reports
+  six findings — `no-purge`, `stray-foam-file`, and per region
+  `unbounded-viscous`, `pimple-no-outer` ×2, `u-empty-patch` — and no skip,
+  no false `coupled-bc-on-wall` (the interface patches are `mappedWall`).
+- 332 tests (273 + 49 coverage cases + 4 skip cases + 4 dead-export cases + the
+  updated expectations). Documentation drift fixed while here: `docs/layout.md`
+  still said "65 tools", "SKILL.md × 11" and "196 tests".
+
 ## v0.9.50
 
 The checks were reading the wrong directory on a multi-region case.

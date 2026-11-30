@@ -29,3 +29,8 @@ jobs:
       # fixtures, and the tests that need a host installation skip themselves.
       - name: Unit tests
         run: node --test test/*.test.mjs
+      # An export no other file mentions is dead weight (the v0.9.41 surface cut
+      # left ~60 of them). The same check runs inside the suite; this step names
+      # it in the log so a failure is not read as a flaky test.
+      - name: No dead exports
+        run: node scripts/check-dead-exports.mjs
