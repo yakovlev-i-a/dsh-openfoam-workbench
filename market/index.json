@@ -13,7 +13,7 @@
         "en": "OpenFOAM workbench for DeepSeek Harness: 54 tools (env, solvers, meshing, multi-region runs, renders, papers, experience) and 12 on-demand CFD skills.",
         "ru": "Плагин OpenFOAM для DeepSeek Harness: 54 инструмента и 12 навыков — осмотр кейса, разработка солверов, сетки, многорегиональные CHT-расчёты, фоновые запуски, рендеры, воспроизведение статей и библиотека опыта."
       },
-      "icon": "https://raw.githubusercontent.com/yakovlev-i-a/dsh-openfoam-workbench/v0.9.47/icon.png",
+      "icon": "https://raw.githubusercontent.com/yakovlev-i-a/dsh-openfoam-workbench/v0.9.48/icon.png",
       "author": "yakovlev-i-a",
       "homepage": "https://github.com/yakovlev-i-a/dsh-openfoam-workbench",
       "repository": {
@@ -21,12 +21,12 @@
       },
       "versions": [
         {
-          "version": "0.9.47",
-          "publishTimestamp": 1796011169,
+          "version": "0.9.48",
+          "publishTimestamp": 1796014949,
           "source": {
             "type": "git",
             "url": "https://github.com/yakovlev-i-a/dsh-openfoam-workbench.git",
-            "commit": "da5f3a932fff01f80b29ae9dae422b885ddbfb2a"
+            "commit": "a153309cf77d7577367136569ce0305e3daeeb88"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.1"
