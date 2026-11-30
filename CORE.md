@@ -31,7 +31,7 @@ tools to inspect, set up, run and verify cases.
   "does the case move fluid?" (deceptive clean run, 2D inlet across the empty
   axis) -> openfoam_flow_check; pictures -> openfoam_render + read_image.
 - runs -> openfoam_run (short) / openfoam_run_solver_async (long, incl.
-  `mpirun -np N foamMultiRun`); progress/ETA/verdict -> openfoam_solve_verify;
+  `mpirun -np N foamMultiRun`, a harness job whose End wakes you); progress/ETA/verdict -> openfoam_solve_verify;
   wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
   openfoam_lts_report; STL -> openfoam_stl_generate.
 

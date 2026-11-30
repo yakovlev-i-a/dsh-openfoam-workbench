@@ -142,15 +142,23 @@ edited between runs) and returns `ok | warn | fail` plus the effective flame tim
 
 ## A long run needs a watchdog, not hope
 
-`openfoam_run_solver_async` puts the process in the workbench registry, not in the
-DSH background-job list, so there is **no completion event** for the agent: after
-the turn ends nobody polls, and a 33-minute CHT stage can finish unnoticed.
+`openfoam_run_solver_async` starts the process, records it in the workbench
+registry (physics: `t`, residuals, ETA, verdict) and, when the host has the
+`jobs` service, registers the same run as a **harness background job**: its log
+becomes that job's output ring, so `job_output(jobId)` reads it, and the
+settlement notice wakes an idle agent by itself. The reply carries both ids —
+`runId` for the domain tools, `jobId` for the host.
 
-- `openfoam_run_watch(run_id | log_path, timeout_s, poll_s)` blocks for one window
-  and returns the verdict with `time`, `steps`, `secondsPerStep`, ETA, and
-  `reason` + `firstErrorLine` on failure. Call it again for another window.
-- If the turn has to end, launch a real background job that waits on the log —
-  that is what produces a job-finished notification.
+- `openfoam_run_watch(run_id | log_path, timeout_s, poll_s)` still blocks for one
+  window and returns the verdict with `time`, `steps`, `secondsPerStep`, ETA, and
+  `reason` + `firstErrorLine` on failure. Use it when you want to wait *now*; the
+  job notice is the path for "come back when it is done".
+- Cancelling the job (`job_kill`) stops the watch but leaves the solver running:
+  a closed session or a host restart must not kill a production run. Set
+  `jobStopOnCancel: true` for the other reading, or stop the run with
+  `openfoam_solver_stop(runId)`.
+- Without the `jobs` service (a minimal profile, or a headless call with no agent
+  identity) the reply says so in `jobNote` and the registry-only flow applies.
 - A run in a case outside `caseRoots` needs `casePath` on `solver_status`,
   `solver_stop` and `run_watch` — otherwise the registry scan cannot see it.
 - `openfoam_solver_status` reconciles the registry with the log (`logVerdict`,

@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.9.48
+
+A long run stops being a number you poll and becomes a job the harness watches.
+
+- **`openfoam_run_solver_async` registers the run as a harness job.** The reply
+  now carries `jobId` next to `runId`: the solver's log is a live ring that
+  `job_output(jobId)` reads, `job_kill(jobId)` controls, and — the point — its
+  settlement notice wakes an idle agent, so nobody has to hand around a
+  background `bash` watchdog. Without the `jobs` service, without an agent
+  identity, or without a log, the reply says `jobId: null` and a `jobNote`
+  naming what to use instead (`solver_status`, `run_watch`); nothing fails.
+- **`lib/jobs-bridge.js`** is the bridge: `logTailSource` is a pull source over
+  the growing `<case>/.openfoam-runs/<id>.log` (line-aligned chunks, resumable
+  offsets, a truncated log reports `lossy` instead of repeating bytes),
+  `runOutcome` turns the registry snapshot into the completion notice, and
+  `startRunJob` owns polling (`5000 ms`), progress and cancellation.
+- **A job cancel means stop watching, not stop the solver.** A closed session or
+  a host restart must not kill a twenty-minute run, so `cancel` settles
+  `killed` with `the solver keeps running as <runId>`; `jobStopOnCancel: true`
+  opts into stopping it with the run. `openfoam_solver_stop` and
+  `openfoam_run_watch` are unchanged, and `openfoam_solver_status` now reports
+  the `jobId`.
+- **The poll timer is referenced on purpose.** An `unref()`'d watcher lets the
+  host go idle, and a job that never settles never wakes anybody — the e2e run
+  in `.tmp_verify` proved it by hanging.
+
 ## v0.9.47
 
 One skill for the numerics, and a rule for the coefficient that looks bounded

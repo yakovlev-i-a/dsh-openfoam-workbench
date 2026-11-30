@@ -1,0 +1,217 @@
+// The run <-> harness-job bridge: a stream over a growing log, the outcome
+// wording that reaches the completion notice, and the cancellation contract
+// (a closed session must not kill a production run).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { logTailSource, progressLine, runOutcome, startRunJob } from '../lib/jobs-bridge.js'
+
+const scratch = () => mkdtempSync(join(tmpdir(), 'ofw-jobs-'))
+
+test('logTailSource reads incrementally and never repeats a byte', () => {
+  const dir = scratch()
+  try {
+    const log = join(dir, 'run.log')
+    writeFileSync(log, 'Time = 0.1\nEnd\n')
+    const src = logTailSource(log)
+    const first = src.read(0)
+    assert.equal(first.text, 'Time = 0.1\nEnd\n')
+    assert.equal(first.nextOffset, Buffer.byteLength(first.text))
+    assert.equal(first.lossy, false)
+    // nothing new
+    assert.deepEqual(src.read(first.nextOffset), { text: '', nextOffset: first.nextOffset, lossy: false })
+    // a tail appended after the first read is exactly what the next read returns
+    appendFileSync(log, 'Time = 0.2\n')
+    const second = src.read(first.nextOffset)
+    assert.equal(second.text, 'Time = 0.2\n')
+    assert.equal(second.nextOffset, first.nextOffset + Buffer.byteLength(second.text))
+    assert.equal(src.read(0).text.endsWith('Time = 0.2\n'), true)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('logTailSource cuts on a line boundary and stays resumable', () => {
+  const dir = scratch()
+  try {
+    const log = join(dir, 'run.log')
+    const body = 'aaaa\nbbbb\ncccc\ndddd\neeee\nffff\n'
+    writeFileSync(log, body)
+    const src = logTailSource(log, { maxChunk: 12 })
+    // 12 bytes lands inside "cccc": the chunk is cut back to the last newline.
+    const a = src.read(0)
+    assert.equal(a.text, 'aaaa\nbbbb\n')
+    assert.equal(a.nextOffset, 10)
+    const b = src.read(a.nextOffset)
+    assert.equal(b.text, 'cccc\ndddd\n')
+    assert.equal(b.nextOffset, 20)
+    const c = src.read(b.nextOffset)
+    assert.equal(c.text, 'eeee\nffff\n')
+    assert.equal(c.nextOffset, Buffer.byteLength(body))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('logTailSource restarts and reports loss when the log was replaced', () => {
+  const dir = scratch()
+  try {
+    const log = join(dir, 'run.log')
+    writeFileSync(log, 'a'.repeat(50) + '\n')
+    const src = logTailSource(log)
+    const big = src.read(0)
+    assert.equal(big.nextOffset, 51)
+    writeFileSync(log, 'new\n')
+    const after = src.read(51)
+    assert.equal(after.lossy, true)
+    assert.equal(after.text, 'new\n')
+    assert.equal(after.nextOffset, 4)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('logTailSource reports an empty read for a missing file and stays at its offset', () => {
+  const src = logTailSource('/nonexistent/openfoam/ofw-run.log')
+  assert.deepEqual(src.read(7), { text: '', nextOffset: 7, lossy: false })
+})
+
+test('runOutcome maps every terminal state to an actionable notice', () => {
+  assert.deepEqual(runOutcome({ status: 'success', lastTime: 0.5 }), { status: 'completed', detail: 'the log ends with End at t=0.5' })
+  assert.equal(runOutcome({ status: 'stopped' }).status, 'killed')
+  const died = runOutcome({ status: 'interrupted', logState: 'failed' })
+  assert.equal(died.status, 'failed')
+  assert.match(died.detail, /died/)
+  const ended = runOutcome({ status: 'interrupted', logState: 'running' })
+  assert.equal(ended.status, 'failed')
+  assert.match(ended.detail, /without End/)
+  assert.equal(runOutcome(null).status, 'failed')
+  assert.match(runOutcome({ status: 'weird' }).detail, /weird/)
+})
+
+test('progressLine carries the state and the physical time', () => {
+  assert.equal(progressLine({ status: 'running', lastTime: 0.25 }), 'running · t=0.25')
+  assert.equal(progressLine({ status: 'running', lastTime: null }), 'running · t=?')
+  assert.equal(progressLine(null), 'no registry record yet')
+})
+
+test('startRunJob degrades gracefully without the service, an owner or a log', () => {
+  assert.deepEqual(startRunJob({}), { ok: false, reason: 'the DSH jobs service is not mounted' })
+  assert.match(startRunJob({ jobs: {}, owner: 's1' }).reason, /jobs service is not mounted/)
+  assert.match(startRunJob({ jobs: { start() {} }, owner: null, logPath: 'x', snapshot: () => null }).reason, /no agent identity/)
+  assert.match(startRunJob({ jobs: { start() {} }, owner: 's1' }).reason, /no log to stream/)
+})
+
+/** A registry stand-in that keeps the spec so the producer hooks can be exercised. */
+function fakeRegistry() {
+  const state = { spec: null, progress: [] }
+  return {
+    state,
+    start(spec) { state.spec = spec; return 'openfoam-test1' },
+  }
+}
+
+test('the registered job streams the log, reports progress and settles completed', async () => {
+  const dir = scratch()
+  try {
+    const log = join(dir, 'run.log')
+    writeFileSync(log, 'Time = 0.1\nEnd\n')
+    const jobs = fakeRegistry()
+    let polls = 0
+    const res = startRunJob({
+      jobs,
+      owner: 'session-1',
+      toolCall: { callId: 'c1', rootCallId: 'r1' },
+      label: 'foamRun in cavity',
+      logPath: log,
+      runId: 'runabc',
+      pollMs: 5,
+      snapshot: () => { polls += 1; return polls < 2 ? { status: 'running', running: true, lastTime: 0.05 } : { status: 'success', running: false, lastTime: 0.1 } },
+    })
+    assert.deepEqual(res, { ok: true, jobId: 'openfoam-test1' })
+    const spec = jobs.state.spec
+    assert.equal(spec.kind, 'openfoam')
+    assert.equal(spec.label, 'foamRun in cavity')
+    assert.equal(spec.owner, 'session-1')
+    assert.deepEqual(spec.toolCall, { callId: 'c1', rootCallId: 'r1' })
+    assert.equal(spec.output.length, 1)
+    assert.equal(spec.output[0].read(0).text, 'Time = 0.1\nEnd\n')
+    const progress = []
+    const hooks = spec.run({ id: 'openfoam-test1', append() {}, updateProgress: (l) => progress.push(l) })
+    assert.equal(typeof hooks.cancel, 'function')
+    const outcome = await hooks.done
+    assert.equal(outcome.status, 'completed')
+    assert.match(outcome.detail, /End/)
+    assert.ok(progress.length >= 1)
+    assert.match(progress[0], /^running · t=0.05$/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('cancelling detaches by default: the note says the solver keeps running', async () => {
+  const dir = scratch()
+  try {
+    let stopped = false
+    const jobs = fakeRegistry()
+    const res = startRunJob({
+      jobs,
+      owner: 'session-1',
+      label: 'foamRun in cavity',
+      logPath: join(dir, 'run.log'),
+      runId: 'runabc',
+      pollMs: 1000,
+      stop: () => { stopped = true },
+      snapshot: () => ({ status: 'running', running: true, lastTime: 0.1 }),
+    })
+    assert.equal(res.ok, true)
+    const hooks = jobs.state.spec.run({ id: 'openfoam-test1', append() {}, updateProgress() {} })
+    hooks.cancel('user asked')
+    const outcome = await hooks.done
+    assert.equal(outcome.status, 'killed')
+    assert.match(outcome.detail, /keeps running as runabc/)
+    assert.equal(stopped, false)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('jobStopOnCancel makes a cancel stop the solver', async () => {
+  const dir = scratch()
+  try {
+    let stopped = null
+    const jobs = fakeRegistry()
+    startRunJob({
+      jobs,
+      owner: 'session-1',
+      label: 'foamRun in cavity',
+      logPath: join(dir, 'run.log'),
+      runId: 'runabc',
+      pollMs: 1000,
+      stopOnCancel: true,
+      stop: (reason) => { stopped = reason },
+      snapshot: () => ({ status: 'running', running: true, lastTime: 0.1 }),
+    })
+    const hooks = jobs.state.spec.run({ id: 'openfoam-test1', append() {}, updateProgress() {} })
+    hooks.cancel('free the cores')
+    const outcome = await hooks.done
+    assert.equal(outcome.status, 'killed')
+    assert.equal(stopped, 'free the cores')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a registry that throws is reported, not propagated', () => {
+  const res = startRunJob({
+    jobs: { start() { throw new Error('no attached controller') } },
+    owner: 'session-1',
+    label: 'x',
+    logPath: '/tmp/x.log',
+    snapshot: () => null,
+  })
+  assert.equal(res.ok, false)
+  assert.match(res.reason, /no attached controller/)
+})
+
+test('a registry that returns no id is reported', () => {
+  const res = startRunJob({
+    jobs: { start() { return undefined } },
+    owner: 'session-1',
+    label: 'x',
+    logPath: '/tmp/x.log',
+    snapshot: () => null,
+  })
+  assert.equal(res.ok, false)
+  assert.match(res.reason, /returned no job id/)
+})

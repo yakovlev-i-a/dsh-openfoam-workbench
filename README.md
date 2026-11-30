@@ -7,7 +7,7 @@ experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.47 · 54 tools · 12 skills · 259 tests** · validated on **OpenFOAM 14**
+**v0.9.48 · 54 tools · 12 skills · 271 tests** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -132,7 +132,8 @@ defaultDistribution: org
 
 - **Tools** (`openfoam_*`, 54): env/version, tutorials, solver clone/build/smoke,
   durable async runs (`run_solver_async` → `run_list` / `solver_status` /
-  `run_watch`), progress, ETA and the final verdict (`solve_verify`), meshing (STL → blockMesh/snappy → checkMesh), renders (inline
+  `run_watch`, and a harness job whose `End` wakes the agent), progress, ETA and
+  the final verdict (`solve_verify`), meshing (STL → blockMesh/snappy → checkMesh), renders (inline
   PNG, multi-region), verification (`solve_verify`, `mesh_verify`), case editing
   (`dict_set`, `clean`), `0/` fields for a new mesh (`fields_from_template`) and
   zone values (`set_fields`), doctor checks (including "the inlet velocity lies in
