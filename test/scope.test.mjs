@@ -9,13 +9,24 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { apply } from '../lib/index.js'
 
-function harness(roots) {
+function harness(roots, foamRoot = '/opt/openfoam14') {
   const tools = {}
   apply(
     { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register: (t) => (tools[t.name] = t) }, get: () => undefined, on: () => {} },
-    { caseRoots: roots, foamRoots: { org: '/opt/openfoam14' }, defaultDistribution: 'org' },
+    { caseRoots: roots, foamRoots: { org: foamRoot }, defaultDistribution: 'org' },
   )
   return (name, args) => tools[name].execute(args, {})
+}
+
+// A stand-in installation: the default scope must be testable on a machine that
+// has no OpenFOAM (the CI runner does not), so the test builds its own tree.
+function fakeInstall() {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-install-'))
+  mkdirSync(join(root, 'applications', 'modules', 'multi'), { recursive: true })
+  mkdirSync(join(root, 'src', 'OpenFOAM'), { recursive: true })
+  writeFileSync(join(root, 'applications', 'modules', 'multi', 'setRDeltaT.C'), '// rDeltaT\nconst dictionary& pimpleDict = pimple.dict();\n')
+  writeFileSync(join(root, 'src', 'OpenFOAM', 'Time.C'), '// time\n')
+  return root
 }
 
 function libraryRepo() {
@@ -31,16 +42,17 @@ function libraryRepo() {
 
 test('read_source reads the workspace with root="workspace" and still reads the install by default', async () => {
   const { root, mod } = libraryRepo()
-  const ex = harness([root])
+  const install = fakeInstall()
+  const ex = harness([root], install)
   const ws = await ex('openfoam_read_source', { path: 'myTransport/Make/files', root: 'workspace', end_line: 2 })
   assert.equal(ws.ok, true, ws.error)
   assert.equal(ws.scope, 'workspace')
   assert.match(ws.text, /myTransport\.C/)
   assert.equal(ws.path, join(mod, 'Make', 'files'))
-  const inst = await ex('openfoam_read_source', { path: 'applications/modules/multicomponentFluid/setRDeltaT.C', end_line: 2 })
+  const inst = await ex('openfoam_read_source', { path: 'applications/modules/multi/setRDeltaT.C', end_line: 2 })
   assert.equal(inst.ok, true, inst.error)
   assert.equal(inst.scope, 'install')
-  assert.match(inst.path, /^\/opt\/openfoam14\//)
+  assert.equal(inst.path, join(install, 'applications', 'modules', 'multi', 'setRDeltaT.C'))
 })
 
 test('a path outside the configured roots is refused, whatever the scope says', async () => {
@@ -51,6 +63,7 @@ test('a path outside the configured roots is refused, whatever the scope says', 
   assert.match(outside.error, /outside the workspace roots/)
   const sneaky = await ex('openfoam_read_source', { path: '/etc/passwd' })
   assert.equal(sneaky.ok, false)
+  assert.match(sneaky.error, /outside allowed source roots/)
   const bad = await ex('openfoam_read_source', { path: 'x', root: 'does-not-exist' })
   assert.equal(bad.ok, false)
   assert.match(bad.error, /must be "install", "workspace" or a path inside a configured root/)
