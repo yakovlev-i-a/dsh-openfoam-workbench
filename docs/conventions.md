@@ -210,6 +210,24 @@ Periodic checking is a scheduled task, never a timer inside the plugin. The live
 profile also caps consecutive wake-ups (`tool-jobs: maxConsecutiveWakes: 6`), so a
 run that crashes in a restart loop cannot wake the session forever.
 
+## Reading your own sources
+
+`openfoam_read_source`, `openfoam_source_search` and `openfoam_find_source` default
+to the OpenFOAM installation. A library or solver you are developing lives in your
+workspace, and those tools reach it with `root: "workspace"` (the configured
+`caseRoots`) — or with `root: "<path>"` when the path lies inside a configured root.
+Anything else is refused, because a read tool that accepts any absolute path is an
+exfiltration surface rather than a convenience. The install scope keeps its own
+resolver: it tries the install root before `src/`, which is why
+`applications/modules/…` resolves without a prefix.
+
+A library is inspected as a library: `openfoam_solver_inspect` reads `LIB = …` from
+`Make/files` and then reports `kind: "library"`, every translation unit and which
+one includes `NoRepository`, instead of looking for a pressure loop that a library
+does not have. `openfoam_solver_build` verifies the `.so` afterwards (exists,
+non-empty, dynamic symbols, no `not found` dependency) — `-help` does not exist for
+a library, so the file is the evidence.
+
 ## Where the plugin keeps its state
 
 Experience cards live in `~/.dsh/storages/openfoam-workbench/experience/` (or

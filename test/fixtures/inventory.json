@@ -108,7 +108,7 @@
     {
       "name": "openfoam_find_source",
       "description": "255bfa0de6c998e1",
-      "parameters": "82a326037e6cb1fb"
+      "parameters": "a0ddbc879eaef5bb"
     },
     {
       "name": "openfoam_find_tutorial",
@@ -197,8 +197,8 @@
     },
     {
       "name": "openfoam_read_source",
-      "description": "0df6f010d30e37b9",
-      "parameters": "1cf9e7dff62b887b"
+      "description": "94bbbd92aaf6f40a",
+      "parameters": "bc996c1bbe1ca8f9"
     },
     {
       "name": "openfoam_render",
@@ -242,8 +242,8 @@
     },
     {
       "name": "openfoam_solver_build",
-      "description": "11be7934b0d1528c",
-      "parameters": "694e40d65541a118"
+      "description": "38f8848802340f54",
+      "parameters": "b28d902a356c56fc"
     },
     {
       "name": "openfoam_solver_inspect",
@@ -262,8 +262,8 @@
     },
     {
       "name": "openfoam_source_search",
-      "description": "82894756e39a042e",
-      "parameters": "80a31011d94a6de6"
+      "description": "e4ecbf1e41a37733",
+      "parameters": "7b9ee268359f0658"
     },
     {
       "name": "openfoam_stl_generate",
@@ -295,7 +295,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "a5629aa9aafc59b4"
+    "text": "1b981fb53956ec8f"
   },
   "skills": [
     {
@@ -311,12 +311,16 @@
       "description": "dd382c498c0f803f"
     },
     {
+      "name": "openfoam-library-dev",
+      "description": "ec92e650e0235848"
+    },
+    {
       "name": "openfoam-lts-ch",
-      "description": "b7963c5d8ca25895"
+      "description": "bca8da0406759922"
     },
     {
       "name": "openfoam-mesh-independence",
-      "description": "7f5d89bbe7814467"
+      "description": "f7abffcf449e0173"
     },
     {
       "name": "openfoam-meshing",
@@ -328,7 +332,7 @@
     },
     {
       "name": "openfoam-schemes",
-      "description": "965de542e3c23851"
+      "description": "03b9b39d3b999417"
     },
     {
       "name": "openfoam-self-evolution",
@@ -340,7 +344,7 @@
     },
     {
       "name": "openfoam-stats",
-      "description": "dc8e1ddd7f5d4dfa"
+      "description": "c290eae42f61df08"
     },
     {
       "name": "openfoam-transient-settling",

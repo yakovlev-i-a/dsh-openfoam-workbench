@@ -1,5 +1,66 @@
 # Changelog
 
+## v0.9.58
+
+A report from a session that developed a *library* rather than a case: the
+plugin covered the calculations almost completely and the development half
+almost not at all — every read of the user's own source went through `read`/
+`grep` because the source tools only knew the installation tree.
+
+### Your own sources are a scope, not a blind spot
+
+- `openfoam_read_source`, `openfoam_source_search` and `openfoam_find_source`
+  take `root` = `install` (default, unchanged), `workspace` (the configured
+  `caseRoots` — a library or solver repository) or a path inside a configured
+  root. A path outside every root is refused: a read tool that accepts any
+  absolute path is a file-exfiltration surface, not a convenience.
+- Verified on a real library repository: reading `kineticTheoryTransport/Make/files`
+  with `root: "workspace"` works, `source_search` finds `Soret` in it, and the
+  install scope still resolves `applications/modules/…` (it keeps its own
+  resolver, which tries the install root before `src/`).
+
+### `openfoam_solver_inspect` knew only solvers
+
+A library has no main loop and no `createFields.H`, so the solver-shaped checks
+produced three false conclusions on a real repository ("mainSource = the first
+`.C`", "no simple/pimple/piso control header detected"). It now reads `LIB = …`
+from `Make/files` and:
+
+- reports `kind: "library"` or `"solver"` and only asks loop/control questions for
+  a solver;
+- lists **every** translation unit (`sources`), not the first one, and which of
+  them includes `NoRepository` (the template-instantiation unit where models are
+  registered);
+- flags a library target outside `$(FOAM_USER_LIBBIN)`.
+
+### A library build is now verified, and `libbin` actually decides
+
+- After a successful library build the tool inspects the file: it exists, is not
+  empty, `nm -D --defined-only` finds dynamic symbols, and `ldd` reports no
+  `not found` dependency. A `.so` has no `-help`, so this is the only evidence
+  that it can be loaded at all.
+- **Found while testing it**: `libbin` was checked for writability and then never
+  passed to `wmake`, so the library was installed into the sourced
+  `FOAM_USER_LIBBIN` (silently replacing the user's copy) and the new check
+  reported "the library was not written". `FOAM_USER_LIBBIN` is now set for the
+  build, the check and the smoke run.
+- Verified on a real library: built into a workspace `libbin`, 3 410 256 bytes,
+  2 603 dynamic symbols, no unresolved dependency.
+
+### A skill for the other discipline
+
+`skills/openfoam-library-dev/SKILL.md`: a run-time library in its own repository —
+reading it through the workspace scope, `wmake -jN libso` (the target must come
+last), `libbin` inside the workspace, `NoRepository` as the registration unit,
+`libs ("…")` in the controlDict as a `critical` change asking for approval, and
+three validation levels where "the build passed" is only L0. `openfoam-code-modify`
+stays the case-local `customModels/<Class>` path; the two now say which is which.
+
+The skill catalog stayed inside its 4 KB always-on budget by trimming four
+descriptions that had grown into abstracts (3 837 bytes now).
+
+Tools 58, skills 14, tests 386 → 392.
+
 ## v0.9.57
 
 A run that stops writing is not a run that finished. The job stayed open for as

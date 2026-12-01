@@ -1,6 +1,6 @@
 ---
 name: openfoam-schemes
-description: Choose and change the fvSchemes entries of an OpenFOAM case — which sub-dictionary owns each term, the advection-scheme menu and what a limiter coefficient really does, the multivariate group for species plus enthalpy, and how to verify a scheme change instead of hoping. Use when switching a scheme, chasing oscillations or negative scalars, tuning a limiter coefficient, or judging a case's numerics before trusting its result.
+description: Use when choosing or changing fvSchemes — which sub-dictionary owns each term, the advection menu, what the limiter coefficient k really does ($\psi=\max(\min(2r/k,1),0)$), the multivariate species+enthalpy group, and how to verify a scheme change. For oscillations, negative scalars, or judging numerics before trusting a result.
 ---
 
 # openfoam-schemes

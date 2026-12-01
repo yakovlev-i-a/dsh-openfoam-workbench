@@ -17,7 +17,8 @@ tools to inspect, set up, run and verify cases.
 ## Route through tools, not bash
 - "does the solver support X" / "where is it computed" / "what does the source say"
   -> openfoam_source_search, openfoam_read_source, openfoam_find_source.
-  never `grep -r $FOAM_SRC` or `find` the install by hand.
+  never `grep -r $FOAM_SRC` or `find` the install by hand. Your own library or
+  solver sources: the same tools with `root: "workspace"`.
 - "what does the case say" / "which scheme/BC/value" -> openfoam_read_dict
   (multi-region: `fluid/fvSchemes` or `region="fluid"`); change a live control ->
   openfoam_dict_set; clean a case -> openfoam_clean (dry run first).

@@ -1,6 +1,6 @@
 ---
 name: openfoam-lts-ch
-description: Run a conjugate-heat-transfer case with local time stepping (LTS) in the gas and a normal transient or steady solve in the solid — per-region ddtSchemes, where maxCo/maxDeltaT actually live, the traps that stop LTS from paying off. Use when a CHT case must reach a long physical time and only the fluid region uses localEuler.
+description: Use when a CHT case must reach a long physical time with local time stepping in the gas and a transient or steady solid — per-region ddtSchemes, where maxCo/maxDeltaT live, and the traps that make LTS not pay off.
 ---
 
 # openfoam-lts-ch

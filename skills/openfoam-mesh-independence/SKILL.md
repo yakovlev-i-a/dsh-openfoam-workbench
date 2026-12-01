@@ -1,6 +1,6 @@
 ---
 name: openfoam-mesh-independence
-description: Mesh-independence study before production runs — per physics group, run a baseline and a refined mesh (10% near-wall, 5% away-from-wall), compare QoIs against a 5% threshold, escalate to Richardson/GCI if needed, then lock the selected mesh. Use before bulk runs or when convergence must be justified.
+description: Use before production runs for a mesh-independence study — per physics group, a baseline and a refined mesh, QoIs against a 5% threshold, Richardson/GCI when needed, then lock the mesh.
 ---
 
 # openfoam-mesh-independence

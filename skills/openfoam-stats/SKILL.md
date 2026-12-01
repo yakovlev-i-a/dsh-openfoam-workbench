@@ -1,6 +1,6 @@
 ---
 name: openfoam-stats
-description: Numerical analysis patterns for OpenFOAM run outputs — Cf/Cp and wall-shear extraction, drag/lift, residual plateau, QoI drift, Richardson/GCI, two-extractor agreement, and the cross-case QoI table (trends, correlations, RMSE/MAE) — plus the anti-patterns that cause silent-zero results. Use when post-processing a run, judging convergence, or comparing a parameter sweep.
+description: Use when post-processing run outputs — Cf/Cp and wall shear, drag/lift, residual plateau, QoI drift, Richardson/GCI, two-extractor agreement, and the cross-case QoI table, plus the anti-patterns behind silent zeros.
 ---
 
 # openfoam-stats
