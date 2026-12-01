@@ -15,10 +15,12 @@ test('direct writes to case dictionaries are detected', () => {
   }
 })
 
-test('reads, runs and the plugin tools themselves are not flagged', () => {
+test('reads and the plugin tools themselves are not flagged', () => {
   const clean = [
-    ['bash', { command: 'ls system; blockMesh; foamRun' }],
+    ['bash', { command: 'ls system; echo done' }],
     ['bash', { command: 'grep -n libs system/controlDict' }],
+    ['bash', { command: 'node scripts/check-dead-exports.mjs' }],
+    ['bash', { command: 'git grep foamRun' }],
     ['read', { file_path: 'system/controlDict' }],
     ['openfoam_dict_set', { file: 'controlDict', entry: 'writeInterval', value: '10' }],
     ['openfoam_run', { command: 'blockMesh' }],
@@ -59,4 +61,39 @@ test('apply registers a pre-execute hook that honours enforceToolRouting', async
     assert.equal(out.kind, expected, mode)
   }
   resetRoutingReport()
+})
+
+test('a solver or utility started through the shell is flagged with a redirect', () => {
+  const cases = [
+    ['foamRun -case case', 'openfoam_run_solver_async'],
+    ['mpirun -np 5 foamMultiRun -parallel', 'openfoam_run_solver_async'],
+    ['cd case && blockMesh', 'openfoam_run'],
+    ['nohup mpirun -np 16 simpleFoam -parallel > log.simple &', 'openfoam_run_solver_async'],
+    ['checkMesh -allGeometry', 'openfoam_mesh_verify'],
+  ]
+  for (const [command, redirect] of cases) {
+    const hit = classifyToolCall('bash', { command })
+    assert.equal(hit.hit, true, command)
+    assert.equal(hit.kind, 'run', command)
+    assert.equal(hit.redirect, redirect, command)
+    assert.match(hit.reason, /outside the run registry/)
+  }
+})
+
+test('hunting the OpenFOAM source by hand is flagged as a read', () => {
+  for (const command of ['grep -rn setRDeltaT $FOAM_SRC', 'rg maxDeltaT /opt/openfoam14/src/OpenFOAM']) {
+    const hit = classifyToolCall('bash', { command })
+    assert.equal(hit.hit, true, command)
+    assert.equal(hit.kind, 'read')
+    assert.match(hit.redirect, /openfoam_source_search/)
+  }
+})
+
+test('strict refuses a shell-launched run without offering an escalation', () => {
+  resetRoutingReport()
+  const r = evaluateToolCall({ toolName: 'bash', args: { command: 'mpirun -np 4 foamRun -parallel' }, mode: 'strict' })
+  assert.equal(r.decision, 'deny')
+  assert.match(r.reason, /openfoam_run_solver_async/)
+  assert.doesNotMatch(r.reason, /openfoam_escalate/, 'a run has a tool; an exception is not the answer')
+  assert.equal(routingReport().events.at(-1).decision, 'deny')
 })

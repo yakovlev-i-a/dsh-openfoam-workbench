@@ -130,3 +130,54 @@ test('an unknown comment mode is refused before any write', async () => {
   assert.equal(readFileSync(join(ws.dir, 'system/fvSolution'), 'utf8'), before)
   ws.clean()
 })
+
+const BLOCK_DICT = `FoamFile { version 2.0; format ascii; class dictionary; object fvSolution; }
+/*--------------------------------*- C++ -*----------------------------------*\\
+PIMPLE
+{
+    /* the cap this case was tuned with
+       (0.5 m/s, CFL 0.05) */
+    maxDeltaT 1e-4;
+    maxCo 1;
+}
+`
+
+function blockWorkspace() {
+  const root = mkdtempSync(join(tmpdir(), 'ofwb-blocknote-'))
+  const dir = join(root, 'case')
+  mkdirSync(join(dir, 'system'), { recursive: true })
+  writeFileSync(join(dir, 'system/fvSolution'), BLOCK_DICT)
+  return { root, dir, clean: () => { try { rmSync(root, { recursive: true, force: true }) } catch {} } }
+}
+
+test('a block comment above an entry is a note, and drop removes all of it', async () => {
+  const lines = BLOCK_DICT.split('\n')
+  const line = lines.findIndex((l) => l.includes('maxDeltaT')) + 1
+  const c = attachedComments(BLOCK_DICT, line)
+  assert.deepEqual(c.above.map((a) => a.text), ['/* the cap this case was tuned with', '(0.5 m/s, CFL 0.05) */'])
+  assert.equal(c.inline, null)
+  // the C++ banner above PIMPLE is structure, not a note
+  assert.equal(attachedComments(BLOCK_DICT, 3), null)
+
+  const ws = blockWorkspace()
+  const t = mount(ws.root).openfoam_dict_set
+  const dropped = await t.execute({ casePath: 'case', file: 'fvSolution', entry: 'PIMPLE/maxDeltaT', value: '5e-5', comment: 'drop' })
+  assert.equal(dropped.applied, true)
+  let text = readFileSync(join(ws.dir, 'system/fvSolution'), 'utf8')
+  assert.doesNotMatch(text, /tuned with|CFL 0\.05/)
+  assert.match(text, /maxDeltaT 5e-5;/)
+  assert.match(text, /C\+\+/, 'the banner survives')
+
+  ws.clean()
+})
+
+test('append keeps a block note and records that the value moved', async () => {
+  const ws = blockWorkspace()
+  const t = mount(ws.root).openfoam_dict_set
+  const r = await t.execute({ casePath: 'case', file: 'fvSolution', entry: 'PIMPLE/maxDeltaT', value: '5e-5', comment: 'append' })
+  assert.equal(r.applied, true)
+  const text = readFileSync(join(ws.dir, 'system/fvSolution'), 'utf8')
+  assert.match(text, /tuned with/)
+  assert.match(text, /maxDeltaT 5e-5;\n {4}\/\/ was 1e-4; changed by openfoam_dict_set to 5e-5/)
+  ws.clean()
+})

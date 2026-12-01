@@ -1,5 +1,56 @@
 # Changelog
 
+## v0.9.55
+
+The second audit of the surface, and four of the seven findings were the same
+kind of thing: a check that could not tell "clean" from "could not read".
+
+### A swallowed exception had killed the camera preset for three releases
+
+`doRender` read `region` one statement before declaring it. The
+`ReferenceError` landed in a bare `catch { bounds = null }`, so the mesh bounds
+were always unknown, `viewPresetFor(null, …)` always answered `custom`, and the
+automatic orthographic view for a plate never ran: a 2D case (0.2 mm of 58.2 mm)
+was rendered edge-on. The decision now lives in `renderPreset(dir, {view,
+region, azimuth, elevation})`, which needs no ambient state, and a failed
+geometry read is reported as `boundsError` instead of being mistaken for "this is
+not a plate".
+
+### A block comment above an entry is a note too
+
+`attachedComments` walked only `//` lines, so `/* why */ maxDeltaT 1e-4;` kept its
+note through `comment: "drop"` and was never reported by `keep`. OpenFOAM's own
+`caseDicts` use that style 264 times. Block comments are now detected (a C++
+banner and a rule of dashes stay structure), and `drop` removes every line of the
+block.
+
+### The routing guard now sees a solver started in the shell
+
+`enforceToolRouting` only knew "bash writes a case dictionary". `foamRun -case
+case`, `mpirun -np 5 foamMultiRun -parallel`, `cd case && blockMesh && checkMesh`
+and a hand-made `grep -r setRDeltaT $FOAM_SRC` all passed unremarked — and a run
+launched that way never enters the registry, so it has no log tail, no ETA, no
+completion notice and is not adopted after a restart. Those calls are now
+classified (`kind: "run"` / `"read"`), redirected to `openfoam_run_solver_async`,
+`openfoam_run`, `openfoam_mesh_verify` or `openfoam_source_search`, and refused in
+`deny`/`strict` without an escalation: an exception cannot make a shell-launched
+solver visible.
+
+### Small ones
+
+- `openfoam_version_info` `refresh` was declared and ignored; it now re-probes the
+  installation and reports `caps.source: "probe"` instead of the built-in table.
+- `openfoam_case_clone` names the destination it refused, not only the root
+  (`destination /tmp/x is outside caseRoots[0] (/cases)`).
+- `openfoam_mesh_verify` with no input says what it needs instead of
+  `case not found: `.
+- `openfoam_fo_series` points at the catalogue entry when a function is stored as
+  `fluid/inletFlux` rather than `inletFlux` in region `fluid`.
+- `caseRoots` is documented as it behaves: a relative path resolves against the
+  first entry; absolute paths always work.
+
+Tests 361 → 372.
+
 ## v0.9.54
 
 A dictionary comment is a claim about another case, not an instruction to this

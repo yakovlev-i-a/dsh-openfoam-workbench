@@ -25,6 +25,13 @@ depth**, not as the barrier:
 - `enforceToolRouting` (`off` / `warn` / `deny` / `strict`, default `warn`) watches
   DSH's `tools/pre-execute` seam: a `bash`/`write`/`edit` call that writes a case
   dictionary is recorded, refused (`deny`) or refused-unless-escalated (`strict`);
+  the same seam flags two non-write bypasses — an OpenFOAM application started in
+  the shell (`foamRun`, `mpirun … simpleFoam`, `blockMesh`, `checkMesh`, …), which
+  would never enter the run registry and so would never produce a log tail, an ETA
+  or a completion notice, and a hand-made `grep -r` over the installation
+  (`$FOAM_SRC`, `$FOAM_APP`). Those two are refused in `deny`/`strict` with no
+  escalation offered: a plugin tool exists for both, and an exception would not
+  make a shell-launched solver visible to the registry;
 - `strict` has an audited way out: `openfoam_escalate({target, toolsTried, why})`
   grants one single-use 10-minute token for that target, only when the named plugin
   tools really were called and failed within the last 15 minutes — the call history

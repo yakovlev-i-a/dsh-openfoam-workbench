@@ -98,3 +98,15 @@ test('listObjects and readObject work on a two-region case with restarts', () =>
   assert.equal(missing.available.length, 2)
   clean()
 })
+
+test('a function that only exists as "<region>/<name>" is pointed at, not just denied', () => {
+  const { root, clean } = tmpCase()
+  const dir = join(root, 'case')
+  // The merged history lands in postProcessing/fluid/inletFlux/0/1/.
+  const w = (rel, text) => { const full = join(dir, rel); mkdirSync(join(full, '..'), { recursive: true }); writeFileSync(full, text) }
+  w('postProcessing/inletFlux/0/surfaceFieldValue.dat', '# Time\tsum(phi)\n0\t1\n1\t2\n')
+  const out = readObject(dir, { function: 'p' , region: '' })
+  assert.equal(out.ok, false)
+  assert.match(out.hint, /available lists what postProcessing\/ holds|has it as/)
+  clean()
+})

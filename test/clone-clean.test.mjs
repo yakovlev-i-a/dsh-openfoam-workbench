@@ -74,7 +74,10 @@ test('a clone refuses to leave caseRoots, to overwrite, or to nest inside the so
   const t = mount({ caseRoots: [ws.root] }).openfoam_case_clone
   const outside = await t.execute({ src, dst: '/tmp/ofw-escape' })
   assert.equal(outside.ok, false)
-  assert.match(outside.error, /inside caseRoots/)
+  // The message has to name the destination that was refused, not only the root
+  // it should have been inside: the reader is looking for a path to fix.
+  assert.match(outside.error, /outside caseRoots\[0\]/)
+  assert.match(outside.error, /\/tmp\/ofw-escape/)
   await t.execute({ src, dst: 'child' })
   const again = await t.execute({ src, dst: 'child' })
   assert.equal(again.ok, false)
@@ -131,4 +134,11 @@ test('mesh_verify judges a bare polyMesh directory through a temporary skeleton'
   assert.equal(notMesh.ok, false)
   assert.match(notMesh.error, /not a polyMesh directory/)
   ws.clean()
+})
+
+test('mesh_verify without any input says what it needs, not "case not found"', async () => {
+  const t = mount({ caseRoots: [process.cwd()] }).openfoam_mesh_verify
+  const r = await t.execute({})
+  assert.equal(r.ok, false)
+  assert.match(r.error, /casePath, polyMeshPath or log_path is required/)
 })
