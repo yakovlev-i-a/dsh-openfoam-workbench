@@ -28,7 +28,7 @@
     {
       "name": "openfoam_clean",
       "description": "5352936a28024a51",
-      "parameters": "1e1fc8f142d1baaa"
+      "parameters": "96c0f522428339f2"
     },
     {
       "name": "openfoam_clone_solver",
@@ -53,7 +53,7 @@
     {
       "name": "openfoam_dict_set",
       "description": "44fa27e419a1c9f1",
-      "parameters": "7766e77353085b07"
+      "parameters": "e55967d7457434f1"
     },
     {
       "name": "openfoam_dict_undo",
@@ -176,6 +176,16 @@
       "parameters": "99822b37a933781b"
     },
     {
+      "name": "openfoam_pdf_text",
+      "description": "08c80af62ce949f4",
+      "parameters": "a96edcc6c97cfab3"
+    },
+    {
+      "name": "openfoam_profile",
+      "description": "b46f4a1957d16216",
+      "parameters": "2ed1ef594cfbf4cb"
+    },
+    {
       "name": "openfoam_read_dict",
       "description": "fc389c5ce46ebac8",
       "parameters": "a6035329468179fe"
@@ -285,7 +295,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "b248b9cb010daa97"
+    "text": "5de23a61aa5ce232"
   },
   "skills": [
     {
@@ -331,6 +341,10 @@
     {
       "name": "openfoam-stats",
       "description": "dc8e1ddd7f5d4dfa"
+    },
+    {
+      "name": "openfoam-transient-settling",
+      "description": "ff60c6fb586db4b2"
     },
     {
       "name": "openfoam-viz",

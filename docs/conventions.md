@@ -198,6 +198,31 @@ flame. `openfoam_lts_report` sums the `Flow time scale` maxima, compares them wi
 the clock and with the observed step (`clockTime/steps`, because the dictionary is
 edited between runs) and returns `ok | warn | fail` plus the effective flame time.
 
+## Where the plugin keeps its state
+
+Experience cards live in `~/.dsh/storages/openfoam-workbench/experience/` (or
+`$DSH_HOME/storages/...`), and `usage.json` sits beside them. Both used to live
+inside the installed package, so every update silently wiped the library; cards
+found in the old `.experience/` directory are copied over once and never
+overwritten. `openfoam_usage_report` shows this process's counts and the
+cumulative ones from previous sessions.
+
+## An axis profile is the answer to "did it move"
+
+For a 1D or 2D case the field is a curve, not a number:
+
+```text
+openfoam_profile(casePath: "flame", field: "T", time: "1.0", time2: "1.2")
+```
+
+The tool places cells on the axis from the mesh (vertex centroids, so no written
+`C` is needed), reads the values from the field files, and with `time2` adds
+`compare.rms` between the curves and `compare.peak.shift`. Read them together: a
+front that moved less than a cell and an `rms` of a few percent of the field
+range means settled for that quantity — not for every quantity, and not on every
+mesh. A coarse mesh damps oscillations and settles earlier, which is why the
+profile is compared across meshes before a result is quoted (`openfoam-mesh-independence`).
+
 ## A long run needs a watchdog, not hope
 
 `openfoam_run_solver_async` starts the process, records it in the workbench

@@ -1,5 +1,76 @@
 # Changelog
 
+## v0.9.56
+
+A real session's report, triaged rather than agreed with: eight claims were real,
+four were not, and the four mattered — two of them pointed at a fix that would
+have made things worse.
+
+### The wmake failure was argument order, not the `-j4` token
+
+`openfoam_solver_build` ran `wmake libso -j4` and `wmake` answered
+`could not change to directory '-j4'`, because options must come before the
+target. The report proposed `wmake libso -j 4`, which fails the same way with
+`'-j'`. Verified by building a throwaway library three ways; the tool now runs
+`wmake -j4 libso` (`wmakeArgv(isLib, jobs)`), and the order is pinned by a test.
+
+### Two checks confidently answered in the wrong dialect
+
+- `no-energy-flux-scheme` accepted only `div(phi,e)` and `div(phi,h)`, so a
+  reacting case whose energy group is `div(phi,Yi_h)` — every
+  `multicomponentFluid` case — was told it had no energy equation. The check also
+  never ran at all on a multi-region case, because it needed an `application` and
+  a CHT case names its solvers in `regionSolvers`.
+- `unbounded-viscous` fired on laminar cases, where `nuEff == nu` and there is no
+  eddy viscosity for a limiter to bound. It is now skipped when
+  `simulationType laminar`.
+
+### A failed run now arrives with a plan
+
+When a harness job settles as failed, the settlement carries a diagnosis: the
+fatal line, the `diagnose_error` category and the first two steps to try, instead
+of a bare "the solver died — look at the log tail".
+
+### Two new tools
+
+- **`openfoam_profile`** averages a written field into bins along one axis and
+  returns the curve — the profile a 1D or 2D case is judged on. Cell coordinates
+  come from the mesh (vertex centroids, no written `C`), values from the field
+  files, and with `time2` the reply adds `rms` between the two curves and the
+  shift of the peak: "did it move", answered in one call instead of a script.
+  Works on a decomposed, read-only or reacting case.
+- **`openfoam_pdf_text`** writes the whole text of a PDF to a `.txt` beside it
+  (`pdftotext -layout`, page ranges `7`, `3-9`, `12-`), because `read` refuses a
+  binary file and `read_paper` truncates each section; the reply carries the path
+  and a preview, and the rest is read with the ordinary file reader.
+
+### Small ones
+
+- `openfoam_dict_set` takes `edits: [...]`: one preview, one approval and one
+  reply for a batch of overrides (a case variant is a clone plus eight of them),
+  with a `changeId` per edit and the reverse-undo hint.
+- `openfoam_clean` gained `keepLatest` and `keepRegex` (it already reported the
+  freed megabytes).
+- `openfoam_run_watch` says where a valid `run_id` comes from.
+- `openfoam_check` always reports `skipped`, so "no findings" can no longer hide
+  "could not check" (the reply also says so in a `note`).
+- The experience library and the usage counters moved out of the package into
+  `~/.dsh/storages/openfoam-workbench/` (`$DSH_HOME` respected); existing cards
+  are migrated once, and `openfoam_usage_report` adds the cumulative counts from
+  previous sessions beside this process's.
+- New skill **`openfoam-transient-settling`**: how to say a transient run has
+  settled (trend over written times, profile shift, rms, a monitor series), and
+  why a coarse mesh settles earlier.
+
+Refuted, with evidence: `-j4` as a token, "clean reports no megabytes", a
+"compare against reference data" promise in the description, and a missing
+multivariate-scheme skill (it is in `openfoam-schemes`). Not built on purpose:
+`transport_probe` (needs generated C++ and a build), `reference_compare` as a
+monolith (its core is the profile), `watch_later` (the harness job already wakes
+the agent), and a separate Cantera skill.
+
+Tests 372 → 383.
+
 ## v0.9.55
 
 The second audit of the surface, and four of the seven findings were the same
