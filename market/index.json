@@ -22,11 +22,11 @@
       "versions": [
         {
           "version": "0.9.58",
-          "publishTimestamp": 1796120464,
+          "publishTimestamp": 1796120749,
           "source": {
             "type": "git",
             "url": "https://github.com/yakovlev-i-a/dsh-openfoam-workbench.git",
-            "commit": "71ec51cc0b2b90fc29426a381e441b43848e23f9"
+            "commit": "07307fc7883a0654b39abde13f5c60b6701a1225"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.1"
