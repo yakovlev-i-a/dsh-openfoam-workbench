@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.9.57
+
+A run that stops writing is not a run that finished. The job stayed open for as
+long as the process lived, so a hung solver could keep a job — and its progress
+line — forever, while nobody was told anything.
+
+### A stalled run closes its job, with a way out
+
+- The bridge now tracks how long `runSnapshot` reports `stalled` (ten minutes of
+  silence, `STALL_MS` in `lib/runtime.js`) and closes the job as **failed** after
+  a grace window **(`closeStalledAfterMinutes`, 30 by default, `0` disables**).
+- The notice says what it does not know: "no output for 30 min: the run is
+  stalled (pid alive, t=…). It may be inside one very long step or hung — check
+  with `openfoam_solver_status`, stop it with `openfoam_solver_stop`, or wait
+  again with `openfoam_run_watch`." The registry record and the pid are untouched:
+  the agent wakes with a decision to make, not with a dead job.
+- Verified by two tests: a stalled snapshot settles `failed` after the window; with
+  the window off the job stays open (and the test cancels it, because a referenced
+  interval keeps the host awake on purpose).
+
+### One instruction instead of a habit
+
+`CORE.md` gained: "a long run -> `openfoam_run_solver_async`, then wait with
+`openfoam_run_watch` or end the turn: the harness job's `End` wakes you. Never
+poll a run on a timer." The habit it replaces is the one that made an agent
+re-check a log every few minutes instead of letting the notice arrive.
+
+### The profile caps the wake-ups
+
+`cordis.patch.yml` in the live profile now sets, for `tool-jobs`,
+`completionDelivery: wakeup` with `maxConsecutiveWakes: 6`: a run that crashes in
+a loop can wake the session at most six times in a row instead of every restart.
+Documented in `docs/conventions.md` beside the watchdog rules — the same place
+that says the plugin schedules nothing by itself and that periodic checking is a
+scheduled task, not a timer inside the plugin.
+
+Tests 384 → 386.
+
 ## v0.9.56
 
 A real session's report, triaged rather than agreed with: eight claims were real,

@@ -198,6 +198,18 @@ flame. `openfoam_lts_report` sums the `Flow time scale` maxima, compares them wi
 the clock and with the observed step (`clockTime/steps`, because the dictionary is
 edited between runs) and returns `ok | warn | fail` plus the effective flame time.
 
+A run that stops writing closes its job. `runSnapshot` marks a run `stalled`
+after ten minutes without log growth; the bridge then waits
+`closeStalledAfterMinutes` (30 by default, `0` disables) and settles the job as
+failed with the detail "no output for 30 min: the run is stalled (pid alive,
+t=…)" plus the three ways out (`solver_status`, `solver_stop`, `run_watch`). The
+record and the pid stay, so the agent wakes with a decision to make rather than
+with a dead job.
+
+Periodic checking is a scheduled task, never a timer inside the plugin. The live
+profile also caps consecutive wake-ups (`tool-jobs: maxConsecutiveWakes: 6`), so a
+run that crashes in a restart loop cannot wake the session forever.
+
 ## Where the plugin keeps its state
 
 Experience cards live in `~/.dsh/storages/openfoam-workbench/experience/` (or

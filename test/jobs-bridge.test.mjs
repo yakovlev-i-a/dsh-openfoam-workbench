@@ -229,3 +229,55 @@ test('run_watch no longer tells the agent to build its own bash watchdog', () =>
   const async_ = tools.find((t) => t.name === 'openfoam_run_solver_async')
   assert.match(String(async_.description || ''), /harness (background )?job/)
 })
+
+test('a run that stops writing closes its job as stalled, with a way out', async () => {
+  const dir = scratch()
+  try {
+    const log = join(dir, 'run.log')
+    writeFileSync(log, 'Time = 0.1\n')
+    const jobs = fakeRegistry()
+    const res = startRunJob({
+      jobs,
+      owner: 'session-1',
+      label: 'foamRun in cavity',
+      logPath: log,
+      runId: 'runstall',
+      pollMs: 5,
+      stallCloseMs: 25,
+      snapshot: () => ({ status: 'stalled', running: true, lastTime: 0.1, logRate: 0 }),
+    })
+    assert.equal(res.ok, true)
+    const outcome = await jobs.state.spec.run({ updateProgress() {} }).done
+    assert.equal(outcome.status, 'failed')
+    assert.match(outcome.detail, /no output for \d+ min/)
+    assert.match(outcome.detail, /openfoam_solver_status/)
+    assert.match(outcome.detail, /openfoam_solver_stop/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a stalled run keeps its job when the grace window is off', async () => {
+  const dir = scratch()
+  try {
+    const log = join(dir, 'run.log')
+    writeFileSync(log, 'Time = 0.1\n')
+    const jobs = fakeRegistry()
+    startRunJob({
+      jobs,
+      owner: 'session-1',
+      label: 'foamRun in cavity',
+      logPath: log,
+      runId: 'runnostall',
+      pollMs: 5,
+      stallCloseMs: 0,
+      snapshot: () => ({ status: 'stalled', running: true, lastTime: 0.1 }),
+    })
+    const hooks = jobs.state.spec.run({ updateProgress() {} })
+    const raced = await Promise.race([hooks.done, new Promise((r) => setTimeout(() => r('still-open'), 60))])
+    assert.equal(raced, 'still-open')
+    // The interval is referenced on purpose, so an open job must be closed by the
+    // test or node would keep running (that is the feature, not a leak).
+    hooks.cancel('test over')
+    const outcome = await hooks.done
+    assert.equal(outcome.status, 'killed')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
