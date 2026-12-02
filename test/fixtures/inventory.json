@@ -262,7 +262,7 @@
     },
     {
       "name": "openfoam_solver_stop",
-      "description": "5bac54312fc1277a",
+      "description": "30b2728b342b48bb",
       "parameters": "04632376103e2979"
     },
     {
@@ -305,7 +305,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "41566f1f8d48f3e0"
+    "text": "f3d83a8241882099"
   },
   "skills": [
     {

@@ -1,3 +1,33 @@
+## v0.9.64
+
+**A run is not its leader, and "the leader pid is dead" is not "the run is over".**
+A session stopped a baseline run with `job_kill`; `mpirun` died, six `foamRun`
+ranks kept solving, and with two such runs on six cores the step time went from
+0.064 s to 2.5–5.8 s. `openfoam_solver_stop` could not help: it signalled the
+leader pid and answered "already ended" exactly when the orphans were left, while
+`openfoam_run_list` showed the dead runs as `running`.
+
+### What changed (`openfoam_solver_stop`)
+
+- The stop signals the run's **process group** and every process still holding the
+  run log, SIGTERM first and SIGKILL after 3 s. An MPI launcher may put its
+  daemons in their own session, but the ranks inherit the log redirect, so the
+  log is the handle that survives a dead leader.
+- `alreadyEnded` now requires that the leader, the group **and** the log holders are
+  all gone. Reproduced with four `foamRun` ranks: SIGKILL to `mpirun` left two of
+  them running and the old code refused to touch them.
+- A snapshot of such a run reports `leftoverProcesses: true` with `leftoverPids`
+  and a note pointing at `openfoam_solver_stop`, so a list cannot present it as
+  cleanly finished.
+- `CORE.md` says it once: stop a run with `openfoam_solver_stop`, never `job_kill`
+  (which only removes the watcher).
+
+Three tests pin the mechanism (`test/stopgroup.test.mjs`): a dead leader with a
+living rank is reported as leftover, the stop reaches it and the run ends
+`stopped`, and a run that really ended signals nothing.
+
+Tools 60, skills 16, tests 431 → 434 counted with `node --test test/*.test.mjs`.
+
 ## v0.9.63
 
 **Radiation is the quietest physics in the plugin: every failure mode is silence.**

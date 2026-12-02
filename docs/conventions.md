@@ -345,6 +345,14 @@ settlement notice wakes an idle agent by itself. The reply carries both ids —
   a closed session or a host restart must not kill a production run. Set
   `jobStopOnCancel: true` for the other reading, or stop the run with
   `openfoam_solver_stop(runId)`.
+- **A run is not its leader.** Killing `mpirun` does not necessarily kill the ranks
+  it started (measured: SIGKILL to the leader left `foamRun` processes writing to the
+  log, and a session with two such runs on six cores went from 0.064 s to 2.5 s per
+  step). `openfoam_solver_stop` therefore signals the run's **process group** and every
+  process still holding the run log, and it does so even when the leader pid is already
+  gone — the old check answered "already ended" in exactly that case. A snapshot of
+  such a run reports `leftoverProcesses: true` with `leftoverPids`, so
+  `openfoam_run_list` cannot show a dead run as cleanly finished.
 - Without the `jobs` service (a minimal profile, or a headless call with no agent
   identity) the reply says so in `jobNote` and the registry-only flow applies.
 - A job object lives in the host process, so a restart (every plugin upgrade)
