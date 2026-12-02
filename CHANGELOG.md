@@ -1,5 +1,66 @@
 # Changelog
 
+## v0.9.61
+
+### Adaptive refinement was the one silent-failure surface with no checks
+
+A refiner does not announce itself: a missing key is a startup fatal, an unknown flux
+mapping dies hours later at the first mesh change, and a refinement zone that no
+`topoSet` action ever created refines nothing and says nothing. Four rules now run in
+`openfoam_check`, grounded in the sources of both flavours:
+
+- `amr-required-key-missing` — org 14 reads `refineInterval`, `maxCells`,
+  `nBufferLayers` and `dumpLevel` with `lookup()`; com v2606 reads eight keys with
+  `get<>()`, `correctFluxes` included. Missing one is a `FOAM FATAL IO ERROR` at
+  startup, not a warning.
+- `amr-without-pcorr` — after refinement the flux does not satisfy continuity, and a
+  case without a `pcorr` solver entry starts the next step from it.
+- `amr-correct-fluxes-method` — the org refiner implements only `none` (and `NaN`
+  while refining); anything else is a fatal "Unknown refinement method" at the first
+  mesh change.
+- `amr-refinement-zone-missing` — the `cellZone` of a `refinementRegions` entry that
+  neither the mesh nor a `topoSet` action provides.
+
+AMR is its own skill (`openfoam-amr`), not a section of `openfoam-cht` or
+`openfoam-meshing`: the dictionaries, the flux table and the two flavours' different
+meanings for the same pair are a procedure of their own.
+
+### A mesh whose patches are all typed `patch`
+
+Meshes produced outside OpenFOAM arrive with every patch typed `patch`, so the solver
+treats an inlet as a wall. `openfoam_patch_set_type` retypes named patches in
+`constant/[<region>/]polyMesh/boundary`, preview first, `.bak` on write, and reports
+the patches that already carry the type and the ones that do not exist. It changes the
+mesh only — the field boundary conditions in `0/` are the caller's next step, and the
+reply says so.
+
+### A build that ignored `Make/options`
+
+`wmake` tracks source dependencies, not compiler flags: after a `Make/options` change
+the old objects stay and the "successful" build keeps the previous library. The tool
+now hashes `Make/options` + `Make/files` after each successful build into
+`.dsh-build.json` next to them, and forces `wclean` when the recipe changed —
+reported as `rebuilt: "Make/options or Make/files changed since the last build"`.
+Verified on a throwaway module: first build 8.1 s, changed `LIB_LIBS`, second build
+5.4 s with `wclean` first and the log showing recompilation.
+
+### Three false positives from the same session
+
+- `libs ("$FOAM_USER_LIBBIN/libmine.so")` is legal and OpenFOAM expands it; we cannot,
+  and probing `lib$FOAM_USER_LIBBIN/libmine.so.so` reported the library as missing.
+  Names containing `$` are now skipped by `case-library-missing`.
+- `openfoam_case_clone` refused a destination under a second configured case root. It
+  now accepts any root in `caseRoots` (relative `dst` still resolves against the
+  first) and names the offending path in the refusal.
+- The geometry-scale gate asked "is this millimetres?" on a stock tutorial:
+  `damBreak` is 0.584 m. A case inside a `tutorials/` tree is a reference case and the
+  gate stays quiet there.
+
+### Counts
+
+59 tools, 15 skills. Tests 401 → 410, counted with the CI command
+(`node --test test/*.test.mjs`).
+
 ## v0.9.60
 
 ### The job card named the time reached but not the time it was running to

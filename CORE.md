@@ -36,7 +36,8 @@ tools to inspect, set up, run and verify cases.
 - runs -> openfoam_run (short) / openfoam_run_solver_async (long, incl.
   `mpirun -np N foamMultiRun`, a harness job whose End wakes you); progress/ETA/verdict -> openfoam_solve_verify;
   wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
-  openfoam_lts_report; STL -> openfoam_stl_generate.
+  openfoam_lts_report; STL -> openfoam_stl_generate; every patch typed `patch`
+  -> openfoam_patch_set_type.
 - a long run -> openfoam_run_solver_async, then wait with openfoam_run_watch or end
   the turn: the harness job's End wakes you. Never poll a run on a timer.
 

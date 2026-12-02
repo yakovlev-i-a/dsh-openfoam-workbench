@@ -76,7 +76,7 @@ test('a clone refuses to leave caseRoots, to overwrite, or to nest inside the so
   assert.equal(outside.ok, false)
   // The message has to name the destination that was refused, not only the root
   // it should have been inside: the reader is looking for a path to fix.
-  assert.match(outside.error, /outside caseRoots\[0\]/)
+  assert.match(outside.error, /outside every configured caseRoot/)
   assert.match(outside.error, /\/tmp\/ofw-escape/)
   await t.execute({ src, dst: 'child' })
   const again = await t.execute({ src, dst: 'child' })

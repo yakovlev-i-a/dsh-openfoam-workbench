@@ -252,6 +252,31 @@ const FIXTURES = {
       'system/fvSchemes': schemes('"div(phi,Yi_h)" Gauss limitedLinearV 0.1;'),
     },
   },
+  // --- adaptive refinement (org 14 refiner, constant/dynamicMeshDict) ---
+  'amr-required-key-missing': {
+    files: {
+      'constant/dynamicMeshDict': `${H}topoChanger\n{\n    type refiner;\n    maxCells 200000;\n}\n`,
+    },
+  },
+  'amr-without-pcorr': {
+    files: {
+      'constant/dynamicMeshDict': `${H}topoChanger\n{\n    type refiner;\n    refineInterval 1;\n    maxCells 200000;\n    nBufferLayers 1;\n    dumpLevel true;\n}\n`,
+      'system/fvSolution': `${H}solvers { p { tolerance 1e-7; relTol 0; } }\n`,
+    },
+  },
+  'amr-correct-fluxes-method': {
+    files: {
+      'constant/dynamicMeshDict': `${H}topoChanger\n{\n    type refiner;\n    refineInterval 1;\n    maxCells 200000;\n    nBufferLayers 1;\n    dumpLevel true;\n    correctFluxes ( (phi none) (rhoPhi linear) );\n}\n`,
+      'system/fvSolution': `${H}solvers { "pcorr.*" { tolerance 1e-4; relTol 0; } p { tolerance 1e-7; relTol 0; } }\n`,
+    },
+  },
+  'amr-refinement-zone-missing': {
+    files: {
+      'constant/dynamicMeshDict': `${H}topoChanger\n{\n    type refiner;\n    refineInterval 1;\n    maxCells 200000;\n    nBufferLayers 1;\n    dumpLevel true;\n    refinementRegions\n    {\n        box1\n        {\n            cellZone refinementBox;\n            field alpha.water;\n            lowerRefineLevel 0.001;\n            upperRefineLevel 0.999;\n            maxRefinement 2;\n            unrefineLevel 10;\n        }\n    }\n}\n`,
+      'system/fvSolution': `${H}solvers { "pcorr.*" { tolerance 1e-4; relTol 0; } p { tolerance 1e-7; relTol 0; } }\n`,
+      'constant/polyMesh/cellZones': `${H}1\n(\n    otherZone\n    {\n        type cellZone;\n        cellLabels List<label> 0();\n    }\n)\n`,
+    },
+  },
 }
 
 /** Rule ids the source can emit — capitals are legal (`chem-alphaY-missing`). */

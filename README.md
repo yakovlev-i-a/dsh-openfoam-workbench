@@ -1,13 +1,13 @@
 # OpenFOAM Workbench (dsh-openfoam-workbench)
 
-A native **DeepSeek Harness** plugin for OpenFOAM: 58 tools and 14 on-demand
+A native **DeepSeek Harness** plugin for OpenFOAM: 59 tools and 15 on-demand
 skills for case setup, inspection, meshing, solver development, multi-region CHT
 runs, durable background jobs, off-screen renders, paper reproduction and an
 experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.60 · 58 tools · 14 skills** · validated on **OpenFOAM 14**
+**v0.9.61 · 59 tools · 15 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -130,7 +130,7 @@ defaultDistribution: org
 
 ## What you get
 
-- **Tools** (`openfoam_*`, 58): env/version, tutorials, copy a case or a series
+- **Tools** (`openfoam_*`, 59): env/version, tutorials, copy a case or a series
   (`case_clone`), solver clone/build/smoke,
   durable async runs (`run_solver_async` → `run_list` / `solver_status` /
   `run_watch`, and a harness job whose `End` wakes the agent; a run that stops
@@ -139,8 +139,10 @@ defaultDistribution: org
   PNG, multi-region), verification (`solve_verify`, `mesh_verify`), case editing
   (`dict_set` — which also reports a stale note beside the value and takes
   `comment: keep|drop|append` — and `clean`), `0/` fields for a new mesh (`fields_from_template`) and
-  zone values (`set_fields`), doctor checks (including "the inlet velocity lies in
-  its own patch", loose chemistry tolerances and unbounded species convection),
+  zone values (`set_fields`), patch type retyping on a mesh that arrived with every
+  patch typed `patch` (`patch_set_type`), doctor checks (including "the inlet
+  velocity lies in its own patch", adaptive-refinement wiring, loose chemistry
+  tolerances and unbounded species convection),
   error diagnosis, flux checking (`flow_check`), `dict_set(edits: [...])` for a
   batch of overrides in one preview, the local-time-stepping report
   (`lts_report`: how much flame time the clock really bought), the history a function
@@ -149,12 +151,15 @@ defaultDistribution: org
   of a PDF (`pdf_text`), papers, experience, and a usage self-audit that also
   reports the cumulative counts in the profile storage. Verdicts on huge logs read only the tail (`logTailBytes`, 4 MB
   by default) instead of the whole file.
-- **Skills** (`SKILL.md`, load on demand, 13): case-builder, cht, lts-ch,
-  solver-development, code-modify, meshing, mesh-independence, schemes (which
-  fvSchemes entry, what a limiter coefficient really does), stats (single case
-  and sweeps), transient-settling (has it settled, and on which mesh), viz,
-  paper-reproduction, self-evolution. A test keeps every referenced tool registered and the always-on
-  catalog under 4 KB.
+- **Skills** (`SKILL.md`, load on demand, 15): case-builder, cht, lts-ch,
+  solver-development, library-dev (a run-time library in its own repo), code-modify,
+  meshing, amr (adaptive refinement: the dictionaries, the flux table, the two
+  flavours' different meaning for the same pair), mesh-independence, schemes (which
+  fvSchemes entry, what a limiter coefficient really does), stats (single case and
+  sweeps), transient-settling (has it settled, and on which mesh), viz,
+  paper-reproduction, self-evolution. A test keeps every referenced tool registered,
+  each description short enough for DSH to show, and every overlapping pair naming
+  the other.
 - **Presentation**: inline render images, table renders for `check` / `run_list` /
   `mesh_verify` / `version_info` / `solve_verify` / `usage_report`, compact JSON for large payloads, and a `QUESTION` block whenever
   a tool needs a human decision (`needs_input`). In the Web UI every `openfoam_*`

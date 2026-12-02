@@ -176,6 +176,11 @@
       "parameters": "99822b37a933781b"
     },
     {
+      "name": "openfoam_patch_set_type",
+      "description": "5e0dfc892db527e4",
+      "parameters": "0757f317c2639907"
+    },
+    {
       "name": "openfoam_pdf_text",
       "description": "08c80af62ce949f4",
       "parameters": "a96edcc6c97cfab3"
@@ -243,7 +248,7 @@
     {
       "name": "openfoam_solver_build",
       "description": "38f8848802340f54",
-      "parameters": "b28d902a356c56fc"
+      "parameters": "69c1197ad4c5ead7"
     },
     {
       "name": "openfoam_solver_inspect",
@@ -295,9 +300,13 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "1b981fb53956ec8f"
+    "text": "bc471c0959acce39"
   },
   "skills": [
+    {
+      "name": "openfoam-amr",
+      "description": "b2bdef136f8e8a88"
+    },
     {
       "name": "openfoam-case-builder",
       "description": "b16844312c5690e8"

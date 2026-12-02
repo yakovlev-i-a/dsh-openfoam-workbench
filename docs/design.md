@@ -256,3 +256,17 @@ recovered from the diff.
 - **2026-12-02 — this document is tracked, and its numbers are guarded.** It was
   gitignored once, drifted and was deleted; the knowledge had to be rebuilt from the
   tests. Never again: a doc that governs development is reviewed as a diff.
+- **2026-12-02 — AMR is its own skill, not a section of `openfoam-cht`.** The
+  dictionaries, the flux table and the two flavours' different meaning for the same
+  pair are a procedure of their own, and a reader looking for "how do I refine" should
+  not have to read a conjugate-heat-transfer skill to find it. The doctor rules stay in
+  `openfoam_check` because they are facts about files.
+- **2026-12-02 — `patch_set_type` is a tool, not a `dict_set` path.** A patch type
+  lives in `constant/polyMesh/boundary`, whose entries carry `nFaces`/`startFace` and
+  a block per patch; `dict_set` edits single scalars by path and the routing guard
+  blocks the `sed` this would otherwise take. Preview + `.bak` keeps it as safe as the
+  dictionary editor.
+- **2026-12-02 — the build remembers its recipe.** `wmake` compares source timestamps
+  only, so a `Make/options` change silently produced a stale library. A marker file
+  (`.dsh-build.json`) with a hash of `Make/options` + `Make/files` forces `wclean`
+  instead of asking the user to know this.

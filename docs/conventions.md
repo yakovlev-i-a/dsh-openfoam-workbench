@@ -167,6 +167,38 @@ takes the patch normal from the face geometry and reports the angle, e.g. "patch
 inlet: U is 90.0° from the patch normal". `flow_check` remains the authoritative
 answer, because only the written flux knows what the mesh really saw.
 
+## Adaptive refinement (AMR)
+
+A refiner is the one piece of a case that can be wired up wrongly and still run:
+the mesh stays coarse, the level field stays flat, and nothing is printed. `check`
+reports four things about it, grounded in the sources of both flavours
+(`src/fvMeshTopoChangers/refiner/refiner_fvMeshTopoChanger.C` in org 14,
+`src/dynamicFvMesh/dynamicRefineFvMesh/dynamicRefineFvMesh.C` in com v2606):
+
+| rule | severity | what it means |
+|---|---|---|
+| `amr-required-key-missing` | error | org reads `refineInterval`, `maxCells`, `nBufferLayers`, `dumpLevel` with `lookup()`; com reads eight keys with `get<>()` — a missing one is a startup fatal |
+| `amr-without-pcorr` | warn | after refinement the flux violates continuity; the solver's `pcorr` entry is what repairs it |
+| `amr-correct-fluxes-method` | error | in org the second entry of a pair is a *method* and only `none`/`NaN` exist |
+| `amr-refinement-zone-missing` | warn | a `refinementRegions` `cellZone` that neither the mesh nor a `topoSet` action creates refines nothing |
+
+The two flavours mean different things by the same pair: in com
+`(phi U)` names the velocity field the flux is reinterpolated from, and
+`correctFluxes` is mandatory. Copying a dictionary between flavours inverts it.
+The procedure itself (which selector, how to prove refinement happened, cost and
+restart) is the `openfoam-amr` skill.
+
+## A mesh that arrived with every patch typed `patch`
+
+A mesh produced outside OpenFOAM — from an STL, from another code — often types
+every patch `patch`, so an inlet behaves as a wall and a wall as a free boundary.
+`openfoam_patch_set_type` retypes named patches in
+`constant/[<region>/]polyMesh/boundary`: preview by default, `.bak` on write,
+exactly one line changed per patch, and a report of the patches that already
+carried the type and of names that do not exist. It edits the **mesh** only — the
+field boundary conditions in `0/` still have to match, which is why the reply ends
+with "run `openfoam_check`".
+
 ## Reacting cases
 
 `check` reads `constant/[<region>/]chemistryProperties`, the `PIMPLE` limiters in
