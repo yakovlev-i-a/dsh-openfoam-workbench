@@ -1,6 +1,6 @@
 ---
 name: openfoam-transient-settling
-description: Decide whether a transient OpenFOAM run has really settled — read the trend over written times (profile shift, rms, a monitor series), not one residual or one picture. Use when a run looks stable, before quoting a steady result, or when two meshes disagree.
+description: Decide whether a transient OpenFOAM run has really settled — read the trend over written times (profile shift, rms, a monitor series), not one residual or one picture. Use when a run looks stable, before quoting a steady result, or when two meshes disagree. Pulling the numbers out of the log and the fields is openfoam-stats.
 ---
 
 # Has the transient settled?

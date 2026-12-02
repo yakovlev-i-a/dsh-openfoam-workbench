@@ -3,10 +3,10 @@
 // (a closed session must not kill a production run).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { logTailSource, progressLine, runOutcome, startRunJob } from '../lib/jobs-bridge.js'
+import { endTimeOf, logTailSource, progressLine, runOutcome, startRunJob } from '../lib/jobs-bridge.js'
 import runTools from '../lib/tools/run.js'
 
 const scratch = () => mkdtempSync(join(tmpdir(), 'ofw-jobs-'))
@@ -92,6 +92,29 @@ test('progressLine carries the state and the physical time', () => {
   assert.equal(progressLine(null), 'no registry record yet')
 })
 
+test('progressLine names the destination when the case has an endTime', () => {
+  assert.equal(progressLine({ status: 'running', lastTime: 0.0002 }, '0.02'), 'running · t=0.0002 / 0.02')
+  assert.equal(progressLine({ status: 'running', lastTime: null }, '1e-05'), 'running · t=? / 1e-05')
+})
+
+test('endTimeOf reads controlDict and refuses a non-numeric expression', () => {
+  const dir = scratch()
+  try {
+    const caseDir = join(dir, 'case')
+    mkdirSync(join(caseDir, 'system'), { recursive: true })
+    writeFileSync(join(caseDir, 'system', 'controlDict'), [
+      'FoamFile { version 2.0; format ascii; class dictionary; object controlDict; }',
+      'application foamRun;',
+      'endTime 0.02;',
+    ].join('\n'))
+    assert.equal(endTimeOf(caseDir), '0.02')
+    writeFileSync(join(caseDir, 'system', 'controlDict'), 'endTime $stopAt;\n')
+    assert.equal(endTimeOf(caseDir), null)
+    assert.equal(endTimeOf(join(dir, 'absent')), null)
+    assert.equal(endTimeOf(undefined), null)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('startRunJob degrades gracefully without the service, an owner or a log', () => {
   assert.deepEqual(startRunJob({}), { ok: false, reason: 'the DSH jobs service is not mounted' })
   assert.match(startRunJob({ jobs: {}, owner: 's1' }).reason, /jobs service is not mounted/)
@@ -113,6 +136,9 @@ test('the registered job streams the log, reports progress and settles completed
   try {
     const log = join(dir, 'run.log')
     writeFileSync(log, 'Time = 0.1\nEnd\n')
+    const caseDir = join(dir, 'case')
+    mkdirSync(join(caseDir, 'system'), { recursive: true })
+    writeFileSync(join(caseDir, 'system', 'controlDict'), 'endTime 0.1;\n')
     const jobs = fakeRegistry()
     let polls = 0
     const res = startRunJob({
@@ -122,6 +148,7 @@ test('the registered job streams the log, reports progress and settles completed
       label: 'foamRun in cavity',
       logPath: log,
       runId: 'runabc',
+      casePath: caseDir,
       pollMs: 5,
       snapshot: () => { polls += 1; return polls < 2 ? { status: 'running', running: true, lastTime: 0.05 } : { status: 'success', running: false, lastTime: 0.1 } },
     })
@@ -140,7 +167,7 @@ test('the registered job streams the log, reports progress and settles completed
     assert.equal(outcome.status, 'completed')
     assert.match(outcome.detail, /End/)
     assert.ok(progress.length >= 1)
-    assert.match(progress[0], /^running · t=0.05$/)
+    assert.match(progress[0], /^running · t=0.05 \/ 0.1$/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

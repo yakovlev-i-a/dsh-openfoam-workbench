@@ -7,7 +7,7 @@ experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.59 · 58 tools · 14 skills · 394 tests** · validated on **OpenFOAM 14**
+**v0.9.60 · 58 tools · 14 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -170,6 +170,19 @@ defaultDistribution: org
   `openfoam-*` skills and untags them when React reuses the node. The drawing lives
   in `inline-icon.svg`; `node scripts/make-icon-mask.mjs` regenerates the embedded
   copy and a test fails when the two drift apart.
+  The **session tree** shows when this bundle has a background run in flight: the
+  package's own icon — the same mask the tool rows wear — takes the 16 px cell in
+  front of the Session's title (the cell the schedule plugin uses for a task's
+  clock) while a job of kind `openfoam` is running or stopping — a run on another
+  machine arrives as a `bash` job, so a label naming an OpenFOAM command
+  (`foamRun`, `mpirun`, `blockMesh`, … — anything with `foam` or a solver utility)
+  marks the row too, while `npm test` and an ssh keepalive do not. The row itself cannot tell (`SessionNode` knows running,
+  subagents and a pending question, not jobs), so the mark projects the shared `ctx.jobs`
+  roster onto the row's Session through the `sidebar.session.row.leading` seat;
+  the watcher is reference counted, so N visible rows share one stream per
+  Session and close it with the last row. Without React, the jobs service or the
+  slot registry the seat is simply not registered and the tool accent above keeps
+  working.
 
 ## Tested on
 
@@ -224,7 +237,7 @@ The long parts live in `docs/`, one page each — the README stays a map:
 | [docs/conventions.md](./docs/conventions.md) | the `<case-dir-name>.foam` entry file, relative paths and `caseRoots`, the geometry-scale gate, 2D cases and the `empty` axis, multi-region (CHT) behaviour, custom `.so` libraries (`libPaths` / `env` / `libbin`) |
 | [docs/write-policy.md](./docs/write-policy.md) | what each mutating tool does by default and why: previews for physics, approval for `libs`/`functions`, `changeId` + `undo` |
 | [docs/security.md](./docs/security.md) | what the gates do, what they do not cover, `enforceToolRouting`, and the audited `openfoam_escalate` path |
-| [docs/layout.md](./docs/layout.md) | file layout, `CORE.md` and how the always-on prompt works, `market/index.json` |
+| [docs/design.md](./docs/design.md) | **why** it is shaped this way: the fact/procedure/tool split, the limits and their reasons, state and what survives what, the release contract, the decision log |
 
 ## Prior art & acknowledgements
 

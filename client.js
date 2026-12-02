@@ -19,7 +19,9 @@
 // the Client run through ctx.effect's cleanup.
 window.__ModuleLoader__.load({
   id: '@yakovlev-i-a/dsh-openfoam-workbench',
-  factory() {
+  // `require` is the loader's module function: the tool accent needs nothing
+  // from it, the row mark needs React.
+  factory(require) {
     const TAG = '@yakovlev-i-a/dsh-openfoam-workbench/tool-accent.css'
     // The row shows `Tool call` (or `Skill`) as the title and the name in the
     // summary element (css-module local name `_summary`; its hash prefix changes
@@ -71,6 +73,161 @@ window.__ModuleLoader__.load({
     const CARD = '[data-tool="skill"]'
     const SUMMARY = '[class*="_summary"]'
     const FLAG = 'data-ofw-skill'
+
+    // ---------------------------------------------------------------------------
+    // Session-row seat: one 16px cell in front of a Session's title says the
+    // Session has a background run going — the thing that wakes the agent when
+    // it ends. ui-workspace mounts the seat only while the row's own primary
+    // state is idle, so it never fights the status dot that shares that cell;
+    // ui-schedule uses the same seat for a scheduled task's clock.
+    //
+    // A Session row carries no job information (SessionNode knows running,
+    // runningSubagentCount and a pending question, not jobs), so the mark
+    // projects the shared `ctx.jobs` roster onto the row's Session. The watcher
+    // is reference counted by the client service: one `job.list` stream per
+    // Session that has a visible row, closed when the last row unmounts.
+    // ---------------------------------------------------------------------------
+    const MARK_SLOT = 'sidebar.session.row.leading'
+    const MARK_ID = 'openfoam-run-mark'
+    const MARK_NS = 'openfoam-workbench-mark'
+    // Our runs are registered under this producer kind (the row chip in the
+    // session header reads the same string); other plugins' jobs keep the cell.
+    const MARK_KIND = 'openfoam'
+    let markReact = null
+
+    // A run on another machine is driven through the bash tool (ssh + mpirun),
+    // so the producer kind cannot identify it: a job whose label names an
+    // OpenFOAM command is this package's work even when `bash` started it.
+    // Anything else — `npm test`, an ssh keepalive — keeps the cell empty.
+    // `foam` covers OpenFOAM, foamRun, foamMultiRun, foamDictionary, …; the rest are
+    // the utilities that carry no `foam` in their name.
+    const RUN_COMMAND = /foam|blockmesh|snappyhexmesh|checkmesh|decomposepar|reconstructpar|setfields|mpirun/i
+
+    // Only a running (or stopping) run is in flight; a settled one is a row in
+    // the header list, not a reason to say "this Session is busy".
+    function markLive(job) {
+      if (!job) return false
+      if (job.status !== 'running' && job.status !== 'stopping') return false
+      return job.kind === MARK_KIND || RUN_COMMAND.test(String(job.label || ''))
+    }
+
+    // A bash job's label is the whole command line; the tooltip wants the head of
+    // it, and the row never gets to reflow.
+    function shortLabel(label, limit) {
+      const text = String(label || '')
+      return text.length > limit ? text.slice(0, limit - 1) + '…' : text
+    }
+
+    // The mark is the package's own icon — the same mask the openfoam_* tool rows
+    // wear — so the cell says *which* producer woke the Session, not merely
+    // "busy". A mask (not an <img>) so the glyph takes the row's colour.
+    function markStyle() {
+      return {
+        display: 'block', width: 16, height: 16,
+        backgroundColor: 'currentColor',
+        WebkitMaskImage: MARK_URL, maskImage: MARK_URL,
+        WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+        WebkitMaskPosition: 'center', maskPosition: 'center',
+        WebkitMaskSize: 'contain', maskSize: 'contain',
+      }
+    }
+
+    function markGlyph(react) {
+      return react.createElement('span', { 'aria-hidden': 'true', style: markStyle() })
+    }
+
+    function OpenFoamRunMark({ sessionId, useJobs, watchRows, t }) {
+      const react = markReact
+      // The roster is read through the shared snapshot; absence means "this
+      // Session can see no job", never an empty sentinel.
+      const rows = useJobs((state) => state.rows[sessionId])
+      react.useEffect(() => watchRows(sessionId), [sessionId, watchRows])
+      const live = (rows || []).filter(markLive)
+      if (live.length === 0) return null
+      const first = live[0]
+      const say = (key, vars, english) => (typeof t === 'function' ? t(key, vars) : english)
+      const label = shortLabel(first.label, 90)
+      const title = live.length === 1
+        ? say('row.one', { label }, 'OpenFOAM run in progress: ' + label)
+        : say('row.many', { count: live.length }, 'OpenFOAM runs in progress: ' + live.length)
+      // The progress line now names the destination (t=... / endTime), so the
+      // hover text answers "how far along" without opening the header list.
+      const detail = live.length === 1 && first.progress ? ' — ' + first.progress : ''
+      return react.createElement('span', {
+        role: 'img',
+        title: title + detail,
+        'aria-label': title,
+        'data-ofw-run-mark': '',
+        style: {
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 16, height: 20, flex: 'none',
+          color: 'var(--dsw-alias-label-tertiary, currentColor)',
+        },
+      }, markGlyph(react))
+    }
+
+    // Best-effort wiring: a browser bundle without the jobs service, without the
+    // slot registry or without React keeps the tool accent above and simply has
+    // no row mark.
+    function installRunMark(ctx) {
+      // One line per page load, so "the mark is missing" is diagnosable from the
+      // browser console instead of from a guess about which branch returned.
+      const skip = (why) => {
+        if (typeof console !== 'undefined' && typeof console.info === 'function') {
+          console.info('[openfoam-workbench] session-row run mark not registered: ' + why)
+        }
+      }
+      if (!ctx || !ctx.slots || typeof ctx.slots.register !== 'function' || typeof ctx.slots.inject !== 'function') return skip('no slot registry')
+      const jobs = ctx.jobs
+      if (!jobs || !jobs.state || typeof jobs.watchRows !== 'function') return skip('no jobs service')
+      let react = null
+      try {
+        react = require('react')
+      } catch {
+        return skip('react is not resolvable')
+      }
+      if (!react || typeof react.createElement !== 'function' || typeof react.useEffect !== 'function') return skip('react is not a hook runtime')
+      markReact = react
+      // One identity for every render: a fresh closure per paint would restart
+      // the roster watcher on each render.
+      const watchRows = (sessionId) => jobs.watchRows(sessionId)
+      const options = {
+        name: MARK_SLOT,
+        id: MARK_ID,
+        order: 20,
+        inject: () => ({ hooks: { jobs: jobs.state }, watchRows }),
+      }
+      // `ctx.get` reads a service without the inject guard: `ctx.locale` would
+      // throw "cannot get property \"locale\" without inject" on a fiber whose
+      // inject list does not name it, and a missing locale only costs the
+      // tooltip its translation.
+      const locale = typeof ctx.get === 'function' ? ctx.get('locale') : undefined
+      if (locale && typeof locale.register === 'function') {
+        const copy = {
+          en: { 'row.one': 'OpenFOAM run in progress: {label}', 'row.many': 'OpenFOAM runs in progress: {count}' },
+          ru: { 'row.one': 'Идёт расчёт OpenFOAM: {label}', 'row.many': 'Идут расчёты OpenFOAM: {count}' },
+        }
+        let registered = false
+        for (const name of Object.keys(copy)) {
+          try {
+            if (typeof ctx.effect === 'function') {
+              ctx.effect(() => locale.register(MARK_NS, name, copy[name]), 'openfoam row mark copy')
+            } else {
+              locale.register(MARK_NS, name, copy[name])
+            }
+            registered = true
+          } catch {
+            // A namespace another copy already occupies costs the tooltip its
+            // translation; the mark itself still renders.
+          }
+        }
+        if (registered) options.locale = MARK_NS
+      }
+      ctx.slots.inject(MARK_SLOT, () => ctx.slots.register(options, OpenFoamRunMark))
+      if (typeof console !== 'undefined' && typeof console.info === 'function') {
+        console.info('[openfoam-workbench] session-row run mark registered on ' + MARK_SLOT)
+      }
+    }
 
     // Tag stale rows and untag rows React may have reused for another skill: a
     // full re-scan of the (few) skill cards per mutation batch is cheaper and more
@@ -143,6 +300,22 @@ window.__ModuleLoader__.load({
             }
           }
         }, 'openfoam skill mark')
+
+        // Optional surface: wait for the jobs service (it appears once the
+        // remote gateway is up) instead of probing a single moment at mount.
+        // Anything missing on the way — no React, no slot registry, no jobs —
+        // drops the mark and leaves the accent above untouched.
+        const install = (scope) => {
+          try {
+            installRunMark(scope || ctx)
+          } catch (error) {
+            if (typeof console !== 'undefined') {
+              console.warn('[openfoam-workbench] session row mark not registered:', error)
+            }
+          }
+        }
+        if (typeof ctx.inject === 'function') ctx.inject(['slots', 'jobs'], install)
+        else install(ctx)
       },
     }
   },

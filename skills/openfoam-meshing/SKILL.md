@@ -1,6 +1,6 @@
 ---
 name: openfoam-meshing
-description: Go from STL geometry to an OpenFOAM mesh — inspect/render the STL, generate blockMeshDict + snappyHexMeshDict, compute the first-layer thickness from y+, run blockMesh/snappy and verify the mesh. Use for external/internal flow meshing and snappy cases.
+description: Go from STL geometry to an OpenFOAM mesh — inspect/render the STL, generate blockMeshDict + snappyHexMeshDict, compute the first-layer thickness from y+, run blockMesh/snappy and verify the mesh. Use for external/internal flow meshing and snappy cases. This ends at a verified mesh — figures are openfoam-viz, case setup is openfoam-case-builder.
 ---
 
 # openfoam-meshing

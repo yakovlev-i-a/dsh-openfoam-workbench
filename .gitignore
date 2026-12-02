@@ -8,11 +8,10 @@ icon-preview.png
 
 SESSION-NOTES.md
 
-# internal working document, never published
-DESIGN.md
-
 # local test cases, renders and package leftovers (files and directories)
 .tmp*
+# design exploration that must not reach the repository
+.scratch/
 # golden runs write their working cases here
 /test/golden/work/
 # release tarballs are build artefacts, attached to the GitHub release

@@ -300,7 +300,7 @@
   "skills": [
     {
       "name": "openfoam-case-builder",
-      "description": "0984945f551bfd4d"
+      "description": "b16844312c5690e8"
     },
     {
       "name": "openfoam-cht",
@@ -312,7 +312,7 @@
     },
     {
       "name": "openfoam-library-dev",
-      "description": "ec92e650e0235848"
+      "description": "ed8fac36ffdc1e3e"
     },
     {
       "name": "openfoam-lts-ch",
@@ -324,7 +324,7 @@
     },
     {
       "name": "openfoam-meshing",
-      "description": "bbaa622e8959ae60"
+      "description": "b2ee7d7dde49d490"
     },
     {
       "name": "openfoam-paper-reproduction",
@@ -348,7 +348,7 @@
     },
     {
       "name": "openfoam-transient-settling",
-      "description": "ff60c6fb586db4b2"
+      "description": "7eb1071c3912aa26"
     },
     {
       "name": "openfoam-viz",

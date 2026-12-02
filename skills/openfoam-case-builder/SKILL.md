@@ -1,6 +1,6 @@
 ---
 name: openfoam-case-builder
-description: Set up and run an OpenFOAM case from a tutorial — find a matching case, inspect it, list every tunable item, edit one at a time, run blockMesh/checkMesh/solver and verify. Use when the user wants to run or adapt a case they have or want to find.
+description: Set up and run an OpenFOAM case from a tutorial — find a matching case, inspect it, list every tunable item, edit one at a time, run blockMesh/checkMesh/solver and verify. Use when the user wants to run or adapt a case they have or want to find. A multi-region case is openfoam-cht; producing a mesh from geometry is openfoam-meshing.
 ---
 
 # openfoam-case-builder

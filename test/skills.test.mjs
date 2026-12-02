@@ -41,13 +41,54 @@ test('skills only reference tools that are actually registered', () => {
   assert.deepEqual(unknown, [], 'skills reference unregistered tools')
 })
 
-test('the catalog stays within the always-on budget', () => {
+test('the catalog is an index: one description per skill, short enough for DSH to show', () => {
+  // DSH truncates a catalog description at 500 chars (dsh-tool-skill,
+  // DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH) and imposes no total budget, so a total
+  // byte cap would punish the wrong thing (docs/design.md §4). We only report the
+  // size, and fail on a jump that means descriptions stopped being index entries.
   let catalog = 0
+  const rows = []
   for (const dir of skillDirs()) {
     const s = parseSkillMd(skillText(dir))
+    assert.ok(s.description.length <= 500, `${dir}: description is ${s.description.length} chars — DSH cuts it at 500`)
     catalog += s.name.length + s.description.length + 6
+    rows.push(`${dir} ${s.description.length}`)
   }
-  assert.ok(catalog <= 4096, `skill catalog grew to ${catalog} bytes; keep it under 4 KB`)
+  assert.ok(catalog < 16384, `the catalog grew to ${catalog} bytes for ${rows.length} skills — a description is no longer an index entry\n${rows.join('\n')}`)
+})
+
+test('no two descriptions compete for trigger words without an ownership boundary', () => {
+  // Overlap between skills is not a style problem: it makes the model choose between
+  // two procedures, and a model choosing invents a third. Sharing trigger words is
+  // allowed exactly when one description hands the other the territory by name
+  // ("… not figures — see openfoam-viz"), which is why the boundary belongs near the
+  // start: DSH truncates the tail.
+  const STOP = new Set(
+    ('a an and or of the to in on for with by from at as is are be it its this that when use used using ' +
+      'user want wants need needs not no only than then so such both each other into over under per via ' +
+      'openfoam cfd file files case cases skill skills you your e.g i.e').split(' '),
+  )
+  const words = (text) => new Set((text.toLowerCase().match(/[a-z][a-z0-9.+-]{2,}/g) || []).filter((w) => !STOP.has(w)))
+  const skills = skillDirs().map((dir) => {
+    const s = parseSkillMd(skillText(dir))
+    return { dir, name: s.name, description: s.description, words: words(s.description) }
+  })
+  const problems = []
+  for (let i = 0; i < skills.length; i++) {
+    for (let j = i + 1; j < skills.length; j++) {
+      const a = skills[i]
+      const b = skills[j]
+      const shared = [...a.words].filter((w) => b.words.has(w))
+      if (shared.length < 3) continue
+      const names = (from, to) => from.description.includes(to.name)
+      if (!names(a, b) && !names(b, a)) {
+        problems.push(
+          `${a.dir} <-> ${b.dir} share ${shared.length} trigger words (${shared.join(', ')}) and neither description names the other — write the boundary into one of them`,
+        )
+      }
+    }
+  }
+  assert.deepEqual(problems, [], problems.join('\n'))
 })
 
 test('parseSkillMd rejects a SKILL.md without name/description frontmatter', () => {

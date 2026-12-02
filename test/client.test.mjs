@@ -149,3 +149,168 @@ test('client.js tags only openfoam-* skill rows', async () => {
     delete globalThis.requestAnimationFrame
   }
 })
+
+
+// The sidebar seat: the tree itself has no "this Session has a job" bit
+// (SessionNode knows running/subagents/questions, not jobs), so the mark projects
+// the shared ctx.jobs roster onto the row. It must show a live run of THIS
+// package only, say how far along it is, and release the roster watcher.
+function markHarness() {
+  const elementEffects = []
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useEffect: (fn) => { elementEffects.push(fn) },
+  }
+  const cleanups = []
+  const watched = []
+  const released = []
+  const dicts = []
+  const slots = []
+  const state = {
+    rows: {},
+    getSnapshot() { return { rows: this.rows, observed: {} } },
+    subscribe: () => () => {},
+  }
+  const ctx = {
+    effect: (fn) => { cleanups.push(fn()) },
+    inject: (deps, cb) => {
+      assert.deepEqual(deps, ['slots', 'jobs'], 'the mark declares both services it reads')
+      cb(ctx)
+    },
+    // cordis reads an undeclared service through get() without the inject guard.
+    get: (name) => (name === 'locale' ? ctx.locale : undefined),
+    slots: {
+      inject: (name, fn) => { const seat = { name }; seats.push(seat); seat.dispose = fn() },
+      register: (options, Component) => {
+        Object.assign(seats[seats.length - 1], { options, Component })
+        return () => { seats[seats.length - 1].disposed = true }
+      },
+    },
+    jobs: {
+      state,
+      watchRows: (id) => { watched.push(id); return () => released.push(id) },
+    },
+    locale: {
+      register: (ns, locale, dict) => { dicts.push({ ns, locale, dict }); return () => {} },
+    },
+  }
+  const seats = []
+  const requireStub = (id) => (id === 'react' ? react : {})
+  return { ctx, react, elementEffects, cleanups, watched, released, dicts, seats, state, requireStub }
+}
+
+// Render one row occurrence the way the renderer does: the injected face becomes
+// extra props, and `hooks.jobs` becomes the selector hook.
+function renderMark(seat, sessionId, t) {
+  const face = seat.options.inject()
+  return seat.Component({
+    sessionId,
+    useJobs: (select) => select(face.hooks.jobs.getSnapshot()),
+    watchRows: face.watchRows,
+    t,
+  })
+}
+
+async function loadClient(suffix) {
+  let loaded = null
+  const prevWindow = globalThis.window
+  globalThis.window = { __ModuleLoader__: { load: (spec) => { loaded = spec } } }
+  await import('../client.js' + suffix)
+  assert.ok(loaded, 'the loader must be called')
+  return { plugin: (stub) => loaded.factory(stub), restore: () => { globalThis.window = prevWindow } }
+}
+
+test('client.js marks a session row only while an OpenFOAM run is live', async () => {
+  const h = markHarness()
+  const loaded = await loadClient('?mark')
+  try {
+    loaded.plugin(h.requireStub).apply(h.ctx)
+    assert.equal(h.seats.length, 1, 'one seat registration')
+    const seat = h.seats[0]
+    assert.equal(seat.name, 'sidebar.session.row.leading', 'the leading 16px cell')
+    assert.equal(seat.options.id, 'openfoam-run-mark')
+    assert.equal(seat.options.locale, 'openfoam-workbench-mark')
+    assert.deepEqual(h.dicts.map((d) => d.locale).sort(), ['en', 'ru'], 'both baseline locales')
+    assert.match(h.dicts.find((d) => d.locale === 'ru').dict['row.one'], /^Идёт расчёт OpenFOAM: \{label\}$/)
+
+    // Nothing to say: no roster, then a foreign job, then our settled one.
+    assert.equal(renderMark(seat, 's1'), null)
+    h.state.rows = { s1: [{ kind: 'bash', status: 'running', label: 'npm test', id: 'bash-1' }] }
+    assert.equal(renderMark(seat, 's1'), null, 'another producer keeps the cell')
+    h.state.rows = { s1: [{ kind: 'openfoam', status: 'completed', label: 'foamRun in cavity', id: 'openfoam-1' }] }
+    assert.equal(renderMark(seat, 's1'), null, 'a settled run is not a reason to mark the row')
+
+    // A run on another machine arrives through the bash tool: the label names the
+    // command, so the row is marked although the producer is not this plugin.
+    h.state.rows = {
+      s1: [{ kind: 'bash', status: 'running', id: 'bash-2', label: 'timeout 7200 ssh t6 "mpirun -np 6 foamRun -parallel"' }],
+    }
+    const remote = renderMark(seat, 's1', (key, vars) => key + ':' + JSON.stringify(vars))
+    assert.equal(remote.props['data-ofw-run-mark'], '', 'a remote OpenFOAM command marks the row')
+    assert.match(remote.props.title, /mpirun -np 6 foamRun -parallel/, 'the tooltip names the command')
+
+    // ... and the vocabulary is not "any bash job": a keepalive keeps the cell.
+    h.state.rows = { s1: [{ kind: 'bash', status: 'running', id: 'bash-3', label: 'ssh t6 while true; do sleep 30; done' }] }
+    assert.equal(renderMark(seat, 's1'), null, 'an ssh keepalive is not a calculation')
+
+    // A bash label is a whole command line, so the tooltip is clipped.
+    h.state.rows = { s1: [{ kind: 'bash', status: 'running', id: 'bash-4', label: 'mpirun -np 6 foamRun -parallel ' + 'x'.repeat(120) }] }
+    const clipped = renderMark(seat, 's1', (key, vars) => key + ':' + JSON.stringify(vars))
+    assert.match(clipped.props.title, /…"\}$/, 'a long command line is clipped')
+
+    // One live run: the mark names the case and carries the destination time.
+    h.state.rows = {
+      s1: [
+        { kind: 'openfoam', status: 'running', label: 'foamRun in cavity', progress: 'running · t=0.05 / 0.1', id: 'openfoam-2' },
+        { kind: 'bash', status: 'running', label: 'npm test', id: 'bash-1' },
+      ],
+    }
+    const mark = renderMark(seat, 's1', (key, vars) => key + ':' + JSON.stringify(vars))
+    assert.equal(mark.type, 'span')
+    assert.equal(mark.props['data-ofw-run-mark'], '')
+    assert.match(mark.props.title, /^row\.one:\{"label":"foamRun in cavity"\}/)
+    assert.match(mark.props.title, /t=0\.05 \/ 0\.1$/, 'the tooltip carries progress and endTime')
+    assert.equal(mark.props['aria-label'], mark.props.title.slice(0, mark.props.title.indexOf(' — ')))
+    // The glyph is the package icon as a mask, so it takes the row colour and
+    // cannot be mistaken for the schedule clock sharing the cell.
+    const glyph = mark.children[0]
+    assert.equal(glyph.type, 'span')
+    assert.equal(glyph.props['aria-hidden'], 'true')
+    assert.match(glyph.props.style.maskImage, /^url\("data:image\/svg\+xml;base64,/)
+    assert.equal(glyph.props.style.WebkitMaskImage, glyph.props.style.maskImage, 'the prefixed twin')
+    assert.equal(glyph.props.style.backgroundColor, 'currentColor')
+
+    // Two live runs: the tooltip counts instead of naming one of them.
+    h.state.rows.s1.push({ kind: 'openfoam', status: 'stopping', label: 'mpirun in duct', id: 'openfoam-3' })
+    const both = renderMark(seat, 's1', (key) => key)
+    assert.equal(both.props.title, 'row.many', 'no single progress line to quote')
+
+    // The roster watcher opens on every render and is released with the row.
+    const stops = h.elementEffects.map((effect) => effect())
+    assert.deepEqual(h.watched, ['s1', 's1', 's1', 's1', 's1', 's1', 's1', 's1'], 'every render keeps the roster open')
+    for (const stop of stops) stop()
+    assert.deepEqual(h.released, ['s1', 's1', 's1', 's1', 's1', 's1', 's1', 's1'], 'unmounting the row releases it')
+
+    // Disposal reaches the slot registry, and the dictionary effects live in the
+    // plugin's own effect list.
+    seat.dispose()
+    assert.equal(seat.disposed, true)
+    assert.equal(h.cleanups.length, 4, 'stylesheet, skill observer, two dictionaries')
+  } finally {
+    loaded.restore()
+  }
+})
+
+test('client.js leaves the tool accent intact without the jobs service', async () => {
+  const cleanups = []
+  const loaded = await loadClient('?mark-absent')
+  try {
+    const plugin = loaded.plugin(() => ({ createElement() {}, useEffect() {} }))
+    assert.equal(typeof plugin.apply, 'function')
+    plugin.apply({ effect: (fn) => { cleanups.push(fn()) } })
+    assert.equal(cleanups.length, 2, 'stylesheet + skill observer only')
+    for (const cleanup of cleanups) assert.equal(typeof cleanup, 'function')
+  } finally {
+    loaded.restore()
+  }
+})

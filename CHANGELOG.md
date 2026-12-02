@@ -1,5 +1,99 @@
 # Changelog
 
+## v0.9.60
+
+### The job card named the time reached but not the time it was running to
+
+`openfoam_run_solver_async` registers its run as a harness job, and the card in the
+GUI showed `running · t=0.00025334` — a number with nothing to compare it against:
+1 % of a 0.02 s case, 0.03 % of a 1 s one. The progress line now carries the case's
+own destination: `running · t=0.00025334 / 0.02`.
+
+`endTime` is read once, from `system/controlDict`, when the job is registered — not
+on every poll — through the `dictEntry` the rest of the plugin uses. An entry that is
+not a plain number (`endTime $stopAt;`) is left out rather than printed as if it
+were seconds. Runs adopted after a host restart pass `casePath` from the durable
+record, so they show it too; a job already watched by the old process keeps its old
+line until that host restarts.
+
+### The session tree said nothing about a run that will wake the agent
+
+A session running `mpirun -np 6 foamRun` showed it only inside that session's header
+popover. Every other row of the tree was indistinguishable from an idle one, while a
+*scheduled* task on a row gets a clock in the 16 px cell before the title. The tree
+could not show a job even in principle: `SessionNode` carries `running`,
+`runningSubagentCount`, `pendingInteraction` and `completed` — no job bit — and the
+one slot the jobs UI fills is `conversation.session.header.actions`.
+
+The bundle now fills `sidebar.session.row.leading` too, with this package's own icon
+— the same mask the `openfoam_*` tool rows wear, so the cell says *which* producer
+woke the Session — while a job of kind `openfoam` is running or stopping; the tooltip
+carries the label and the progress line (`t=… / endTime`). A run on another machine reaches the host as a
+`bash` job (`ssh` + `mpirun`), so the seat also accepts a live job whose *label*
+names an OpenFOAM command: anything containing `foam` (`OpenFOAM`, `foamRun`,
+`foamMultiRun`, `foamDictionary`) plus `blockMesh`, `checkMesh`, `snappyHexMesh`,
+`decomposePar`, `reconstructPar`, `setFields` and `mpirun`. `npm test` and an ssh
+keepalive still keep the cell empty; the price of a substring match is that a job
+merely tailing `log.foamRun` marks the row while it lives. A command line is clipped
+to 90 characters in the tooltip. The seat reuses the embedded `MARK_URL`, so
+`node scripts/make-icon-mask.mjs` moves the row mark and the tool rows together. The seat's owner props are only the row's
+`SessionId`, so the mark projects the shared `ctx.jobs` roster onto that Session —
+the watcher is reference counted, one `job.list` stream per Session with a visible
+row, released with the last row. Rows render the seat only while their primary state
+is idle, so the status dot keeps the cell whenever the agent itself is busy, and a
+second (scheduled) seat in the same cell simply pushes the title.
+
+Registration is best-effort by design: no React, no jobs service, no slot registry —
+or `ctx.jobs` appearing later than the plugin — and the seat is not registered at
+all, leaving the tool accent untouched. Two framework details cost a round of
+debugging: cordis refuses to read a service the fiber did not declare (`cannot get
+property "slots" without inject`), so the seat waits inside `ctx.inject(['slots',
+'jobs'], …)` rather than probing `ctx.slots`; and `locale` is optional, so it is read
+through `ctx.get('locale')`, which bypasses that guard. The cost is one roster stream per visible
+Session; if that ever shows up in a profile, gate the seat on the open Session or
+drop it back to the header popover.
+
+### A design document, and a guard for every number it publishes
+
+The reasons behind the shape of this bundle lived in commit messages, in the tests and
+in four pages that each explained a piece. `docs/design.md` now owns them: the
+fact/procedure/tool split and the rule that puts a piece of knowledge in one of the
+three, the ten principles, a limits table with the *reason* for each number, state and
+what survives what, the eleven-step release contract, how an audit is run, and a dated
+decision log. `docs/layout.md` is gone — it was the same material with stale numbers.
+The README table points at the new page.
+
+The document was gitignored once ("internal working document, never published"),
+drifted, and was deleted in `7b38b5e`; rebuilding the knowledge took a session. So it
+is tracked, shipped in the tarball, and guarded: `test/release.test.mjs` now reads
+`package.json`, `README.md`, `locale/*.json` and every `docs/*.md` page and fails on
+any tool or skill count that disagrees with the tree, on a count claim that spans
+lines, and on *any* published test count — the suite cannot know its own size, so that
+number rots silently. Historical lines (a version tag or an arrow) are exempt.
+
+The guard earned its keep immediately: `package.json` advertised 12 skills while the
+bundle shipped 14, and the README advertised 395 tests while the suite ran 398.
+
+### The skill catalog has no byte cap; descriptions and ownership do
+
+Our own 4 KB cap on the catalog (`test/skills.test.mjs`, added in v0.3.5) punished the
+wrong thing. DSH truncates a *description* at 500 chars
+(`dsh-tool-skill`, `DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH`) and imposes no total
+budget; for comparison, a public CFD bundle ships 16 skills at ~6.7 KB of catalog. The
+cap is gone, the description limit is asserted directly, and an ownership guard took
+its place: two descriptions that share three or more significant trigger words must
+name each other, because two procedures competing for one trigger make the model
+invent a third.
+
+Four descriptions gained the boundary sentence the guard demands, each near the start
+where truncation cannot reach it: `openfoam-case-builder` hands multi-region cases to
+`openfoam-cht` and mesh production to `openfoam-meshing`; `openfoam-meshing` ends at a
+verified mesh and hands figures to `openfoam-viz`; `openfoam-library-dev` names both
+`openfoam-code-modify` and `openfoam-solver-development`; and
+`openfoam-transient-settling` hands number extraction to `openfoam-stats`.
+
+Tests 391 → 401, counted with the CI command (`node --test test/*.test.mjs`).
+
 ## v0.9.59
 
 Four defects reported from a real session, each reproduced before it was fixed.

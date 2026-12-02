@@ -1,6 +1,6 @@
 ---
 name: openfoam-library-dev
-description: Use when developing an OpenFOAM run-time LIBRARY in its own repo (transport model, mixture, specie): read sources with root="workspace", build `wmake -jN libso` into the workspace, check the .so loads, wire it into a case. Not case-local customModels (see openfoam-code-modify).
+description: Use when developing an OpenFOAM run-time LIBRARY in its own repo (transport model, mixture, specie): read sources with root="workspace", build `wmake -jN libso` into the workspace, check the .so loads, wire it into a case. Not case-local customModels (see openfoam-code-modify), and not a solver main loop (see openfoam-solver-development).
 ---
 
 # A library, not a case
