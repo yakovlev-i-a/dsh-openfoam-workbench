@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.9.62
+
+**A file index is not a time.** `foamToVTK` names its output by a numeric index
+(`case_500.vtk` was `t = 0.5 s` on one build; a restart renumbers everything), so
+two pictures from different times look interchangeable. A session compared them
+and reported the conclusion as if the times matched — the tool that can remove
+that class of mistake is a tool, not a skill.
+
+### New tool
+
+- `openfoam_vtk` (60th) converts a case with `foamToVTK` and returns the map a
+  reader needs: per region, `map: [{ time, file, path, patches }]`, read from the
+  conversion log itself (`Time:` blocks with `Internal`/`Patch` for org,
+  `Internal`/`Boundary` and relative paths for com). It loops `-region` per
+  region (org has no `-allRegions`), asks for `-useTimeName` where the build has
+  it and falls back when it does not, passes a field list as one
+  `(p T)` argument so no quoting reaches a shell, and takes `times`,
+  `latestTime`, `noZero`, `noInternal`, `ascii`, `parallel`/`nprocs`.
+
+### A conversion that writes nothing
+
+`foamToVTK` prints every path and exits **0** on a read-only case. The tool now
+checks the files it named: `reported 6 file(s) and wrote none of them` with the
+reason (read-only directory → `openfoam_case_clone`), `partial` when some are
+missing, and `nothing-listed` when the log describes no output. Proven on the
+real CHT case, which is on a read-only volume:
+
+```text
+ok: false
+error: "foamToVTK reported 6 file(s) and wrote none of them"
+hint: "the case directory is not writable: foamToVTK writes VTK/ inside the case …"
+```
+
+### Verified
+
+- `.tmp_channel` (org, 2 written times, 4 patches): 8 files, 36 122 B,
+  `map[1] = { time: "0.5", file: ".tmp_channel_0.5.vtk" }`;
+- the same case through **com**: 8 files, 51 012 B, patches read from the
+  `Boundary` lines and the `_500/` directory layout;
+- `-time 0.5` → one time, 4 files; `-time 0` on a case whose only written time is
+  `0` → one row;
+- 8 unit tests (`test/vtk.test.mjs`) pin both log layouts, the argv order, the
+  map, the file-name time, and the verdict rule.
+
+Docs: `docs/conventions.md` "VTK for ParaView: which file is which time".
+
 ## v0.9.61
 
 ### Adaptive refinement was the one silent-failure surface with no checks

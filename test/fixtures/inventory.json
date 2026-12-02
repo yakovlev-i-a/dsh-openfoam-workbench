@@ -294,13 +294,18 @@
       "name": "openfoam_version_info",
       "description": "66ae8c99850250b3",
       "parameters": "a47e7b9bc8438a54"
+    },
+    {
+      "name": "openfoam_vtk",
+      "description": "c4a94e356e19e286",
+      "parameters": "98b2a57928fd4684"
     }
   ],
   "section": {
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "bc471c0959acce39"
+    "text": "41566f1f8d48f3e0"
   },
   "skills": [
     {

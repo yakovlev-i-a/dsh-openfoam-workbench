@@ -285,6 +285,29 @@ range means settled for that quantity — not for every quantity, and not on eve
 mesh. A coarse mesh damps oscillations and settles earlier, which is why the
 profile is compared across meshes before a result is quoted (`openfoam-mesh-independence`).
 
+## VTK for ParaView: which file is which time
+
+`foamToVTK` names its files by a numeric index, not by time (`case_500.vtk` was
+`t = 0.5 s` on one build, and a restart renumbers everything), so two pictures
+from different times look interchangeable — a session compared them and did not
+notice.
+
+```text
+openfoam_vtk(casePath: "case_4_1", fields: ["T", "CH4"], times: ":10,20:")
+```
+
+The tool converts (one `-region` per region — there is no `-allRegions`), asks
+for time-named files where the build supports `-useTimeName`, and returns
+`map: [{ time, file, path, patches }]` per region read from the conversion log
+itself, so the answer holds either way. Two practical notes:
+
+- a read-only case makes `foamToVTK` print every path and exit **0** without
+  writing a byte; the tool therefore checks the files on disk and reports
+  `reported N file(s) and wrote none of them` instead of success (`openfoam_case_clone`
+  copies the case somewhere writable);
+- a decomposed run keeps its times in `processor*/` until `reconstructPar`, and
+  `-time` on a serial case with no such time selects nothing.
+
 ## A long run needs a watchdog, not hope
 
 `openfoam_run_solver_async` starts the process, records it in the workbench
