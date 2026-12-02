@@ -277,6 +277,34 @@ const FIXTURES = {
       'constant/polyMesh/cellZones': `${H}1\n(\n    otherZone\n    {\n        type cellZone;\n        cellLabels List<label> 0();\n    }\n)\n`,
     },
   },
+  // --- radiation (the fvModel is the switch; the flavours differ) ---
+  'radiation-properties-missing': {
+    files: {
+      'constant/physicalProperties': `${H}thermoType hePsiThermo;\n`,
+      'constant/fvModels': `${H}radiation\n{\n    type radiation;\n    libs ("libradiationModels.so");\n}\n`,
+    },
+  },
+  'radiation-not-solved': {
+    files: {
+      'constant/physicalProperties': `${H}thermoType hePsiThermo;\n`,
+      'constant/radiationProperties': `${H}radiationModel P1;\n`,
+    },
+  },
+  'radiation-fvdom-angles-missing': {
+    files: {
+      'constant/physicalProperties': `${H}thermoType hePsiThermo;\n`,
+      'constant/radiationProperties': `${H}radiationModel fvDOM;\nfvDOM { tolerance 1e-2; }\n`,
+      'constant/fvModels': `${H}radiation\n{\n    type radiation;\n    libs ("libradiationModels.so");\n}\n`,
+    },
+  },
+  'radiation-bc-not-in-this-flavour': {
+    files: {
+      'constant/physicalProperties': `${H}thermoType hePsiThermo;\n`,
+      'constant/radiationProperties': `${H}radiationModel fvDOM;\nfvDOM { nPhi 4; nTheta 0; tolerance 1e-2; maxIter 4; }\n`,
+      'constant/fvModels': `${H}radiation\n{\n    type radiation;\n    libs ("libradiationModels.so");\n}\n`,
+      '0/IDefault': `${H}class volScalarField;\ndimensions [1 0 -2 0 0 0 0];\ninternalField uniform 0;\n${bf('    inlet\n    {\n        type specularRadiation;\n        value uniform 0;\n    }')}`,
+    },
+  },
 }
 
 /** Rule ids the source can emit — capitals are legal (`chem-alphaY-missing`). */

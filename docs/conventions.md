@@ -188,6 +188,26 @@ The two flavours mean different things by the same pair: in com
 The procedure itself (which selector, how to prove refinement happened, cost and
 restart) is the `openfoam-amr` skill.
 
+## Radiation
+
+Radiation is the physics with the quietest failure mode in the whole of
+OpenFOAM: a `radiationProperties` with no `radiation` entry in
+`constant/fvModels` selects a model that is never constructed, so the run
+completes, the temperatures look plausible and the intensity field stays at the
+zero it was initialised with. `check` reports four things about it:
+
+| rule | severity | what it means |
+|---|---|---|
+| `radiation-properties-missing` | error (org) / warn (com) | the fvModel exists and the dictionary does not: org opens it with `MUST_READ` and stops, com prints "Radiation model not active" and runs without radiation |
+| `radiation-not-solved` | warn | the dictionary names a model and no fvModel instantiates it |
+| `radiation-fvdom-angles-missing` | error | `nPhi`/`nTheta` are read with `lookup<label>`; a missing one is fatal during construction |
+| `radiation-bc-not-in-this-flavour` | error | `specularRadiation` is a com boundary only; `MarshakRadiation*` is a `G` boundary and does not fit `fvDOM`'s `IDefault` |
+
+The switch is the fvModel, not a key in the dictionary: org-14 has no
+`radiation on` line any more. The set-up itself — model choice by optical
+thickness, the dictionary, the boundary per model, and how to prove radiation is
+really on — is the `openfoam-radiation` skill.
+
 ## A mesh that arrived with every patch typed `patch`
 
 A mesh produced outside OpenFOAM — from an STL, from another code — often types

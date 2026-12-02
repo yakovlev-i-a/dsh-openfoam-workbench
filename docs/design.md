@@ -270,3 +270,9 @@ recovered from the diff.
   only, so a `Make/options` change silently produced a stale library. A marker file
   (`.dsh-build.json`) with a hash of `Make/options` + `Make/files` forces `wclean`
   instead of asking the user to know this.
+- **2026-12-02 — radiation is a skill with four doctor rules, not a
+  `radiation_setup` tool.** Every failure mode is silence (a dictionary without the
+  fvModel solves nothing; a missing dictionary stops org but only warns com), and the
+  model itself is a choice — which walls, what emissivity, a 2D `empty` set. A
+  generator would encode one default and hide the differences between the flavours
+  (`specularRadiation` exists in com only; `MarshakRadiation` is a `G` boundary).

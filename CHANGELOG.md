@@ -1,4 +1,63 @@
-# Changelog
+## v0.9.63
+
+**Radiation is the quietest physics in the plugin: every failure mode is silence.**
+A `radiationProperties` with no `radiation` entry in `constant/fvModels` solves
+nothing and prints nothing — the intensity field keeps its initial zero. A
+`fvDOM` block without `nPhi`/`nTheta` dies during construction, not at the first
+step. Two boundary conditions do not travel between flavours: `specularRadiation`
+is registered in the com tree only, and `MarshakRadiation` prescribes `G` of P1,
+not `IDefault` of `fvDOM`. So this release adds four doctor rules and a skill
+rather than a setup tool: the model is a choice (which walls, what emissivity, a
+2D `empty` set), not a file to generate.
+
+### Rules (`openfoam_check`)
+
+- `radiation-properties-missing` — the fvModel exists, the dictionary does not.
+  **error** for org (the dictionary is opened with `MUST_READ`,
+  `radiationModelNew.C:40-51`), **warn** for com, which prints "Radiation model
+  not active" and runs with radiation off.
+- `radiation-not-solved` — a real `radiationModel` in the dictionary and no
+  `radiation` fvModel to instantiate it.
+- `radiation-fvdom-angles-missing` — `nPhi`/`nTheta` read with `lookup<label>`
+  (`fvDOM.C:290-291`) and therefore mandatory.
+- `radiation-bc-not-in-this-flavour` — `specularRadiation` outside a com case, and
+  `MarshakRadiation*` with `fvDOM`.
+
+Silent on the stock set-ups that must stay silent: `multicomponentFluid/smallPoolFire2D`
+(fvDOM, 2D) and the `gas` region of `multiRegion/CHT/reverseBurner` (P1, and no
+`radiation on` line at all — org-14 has no such switch, the fvModel is the switch).
+
+### Skill
+
+`openfoam-radiation` (16th): the model choice by optical thickness, the full
+dictionary, the fvModel block, the field and boundary table per model, the
+verification order that ends the silent case (`field_stats` on `IDefault`: a max of
+0 after ten iterations means radiation is off, not converged), and an explicit
+boundary against `openfoam-cht`, `openfoam-schemes`, `openfoam-case-builder`,
+`openfoam-amr` and `openfoam-transient-settling` — the overlap guard demanded all
+five by trigger words and the description still had to stay under DSH's 500.
+
+### Found while proving the rules on real cases
+
+- `checkCase` without a `regions` list reported `missing-file: system/fvSchemes not
+  found` for a **multi-region** case whose dictionary lives in
+  `system/<region>/fvSchemes`. It now discovers the regions itself (`caseRegions`)
+  when the caller passes none, so a direct call and the tool agree.
+- `specularRadiation` in an org case is a **warning**, not an error: this
+  repository's `libradiationModels.so` exports no such symbol
+  (`nm -D … | grep -c specular` → 0 against 27 in com), but a case can register it
+  from its own library — the report's case does exactly that with
+  `libspecularRadiation.so` in `controlDict libs`, and only the loader knows which
+  types a library adds.
+- Three boundary types that stock org-14 tutorials use were missing from the known
+  list and produced false `unknown-bc-type` warnings:
+  `prghTotalHydrostaticPressure` (`smallPoolFire2D`), `turbulentEpsilon` and
+  `externalTemperature` (`multiRegion/CHT/reverseBurner`).
+
+### Counts
+
+60 tools, 16 skills. Tests 410 → 431, counted with the CI command
+(`node --test test/*.test.mjs`).
 
 ## v0.9.62
 
