@@ -75,6 +75,18 @@ function regionPlateCase(uValue) {
   return c
 }
 
+test('a wall with a tangential velocity is a moving lid, not an inlet without flux', () => {
+  // Lid-driven cavity: the lid is a WALL with a prescribed tangential velocity and
+  // zero flux is correct there, so the rule must not fire (it did, on a tutorial).
+  const c = dir()
+  const wallBoundary = 'FoamFile { class polyBoundaryMesh; object boundary; }\n\n1\n(\n    lid\n    {\n        type            wall;\n        nFaces          1;\n        startFace       0;\n    }\n)\n'
+  write(join(c, 'constant/polyMesh/points'), PLATE.points)
+  write(join(c, 'constant/polyMesh/faces'), PLATE.faces)
+  write(join(c, 'constant/polyMesh/boundary'), wallBoundary)
+  write(join(c, '0/U'), 'FoamFile { class volVectorField; object U; }\n\ndimensions [0 1 -1 0 0 0 0];\ninternalField   uniform (0 0 0);\n\nboundaryField\n{\n    lid\n    {\n        type            fixedValue;\n        value           uniform (0 0 1);\n    }\n}\n')
+  assert.deepEqual(checkInletDirection(c), [], 'a tangential wall is not a dead inlet')
+})
+
 test('a multi-region case reads 0/<region>/U, not 0/U', () => {
   // Fields of a CHT case live in 0/<region>/; reading 0/U returned null and the
   // whole inlet check went silent on exactly the cases it was written for.

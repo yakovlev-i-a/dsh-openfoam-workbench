@@ -319,6 +319,12 @@ test('checkPhysics flags a floating pressure level, and not a duct with an outle
     '0/p': 'boundaryField { left { type zeroGradient; } right { type zeroGradient; } }\n',
     'system/fvSolution': 'pRefCell 0;\npRefValue 0;\nsolvers { p { solver GAMG; } }\n',
   })
+  // org 14 keeps the reference INSIDE the algorithm sub-dictionary; a top-level
+  // lookup called this a closed domain (reported from a real session).
+  const nestedRef = makeCase({
+    '0/p': 'boundaryField { left { type zeroGradient; } right { type zeroGradient; } }\n',
+    'system/fvSolution': 'solvers { p { solver GAMG; } }\nPIMPLE\n{\n    nOuterCorrectors 1;\n    pRefCell 0;\n    pRefValue 0;\n}\n',
+  })
   const transmissive = makeCase({
     '0/p': 'boundaryField { left { type zeroGradient; } right { type waveTransmissive; } }\n',
     'system/fvSolution': 'solvers { p { solver GAMG; } }\n',
@@ -327,6 +333,7 @@ test('checkPhysics flags a floating pressure level, and not a duct with an outle
     assert.deepEqual(checkPhysics(closed).map((f) => f.rule), ['closed-domain-no-pref'])
     assert.deepEqual(checkPhysics(duct), [])
     assert.deepEqual(checkPhysics(referenced), [])
+    assert.deepEqual(checkPhysics(nestedRef), [], 'pRefCell inside PIMPLE is a reference, not a closed domain')
     assert.deepEqual(checkPhysics(transmissive), [], 'a waveTransmissive outlet is a pressure reference, not a closed domain')
   } finally {
     for (const d of [closed, duct, referenced]) rmSync(d, { recursive: true, force: true })

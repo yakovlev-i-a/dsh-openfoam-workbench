@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.9.59
+
+Four defects reported from a real session, each reproduced before it was fixed.
+
+### `closed-domain-no-pref` was an error on every closed case
+
+OpenFOAM 14 keeps the pressure reference **inside** the algorithm
+sub-dictionary — `PIMPLE { pRefCell 0; pRefValue 0; }`, as in
+`tutorials/fluid/buoyantCavity` — and the rule looked only at the top level of
+`fvSolution`, so a correctly referenced closed domain was reported as an `error`.
+A false `error` blocks a green audit on every cavity-type case. The lookup now
+scans the top level **and** one level of sub-dictionaries.
+
+### `run_watch` counted the steps in its tail window
+
+`progressFrom` sees only the last 200 KB of the log, so a 2000-step run whose
+tail held 217 steps answered `steps: 217` while `openfoam_solve_verify` (which
+counts the whole file) said 2000. The verdict now carries `steps` from
+`countTimeSteps` over the whole log and `stepsInWindow` for the window, so both
+questions have an answer and neither is mislabelled.
+
+### `solver_status` ignored `lines`
+
+The parameter was not declared, so `lines: 3` was silently dropped and every poll
+returned ~3 KB of log — a real context cost per poll. `lines` now exists
+(default 40, max 400), the reply reports `logTailLines` and `logTailTruncated`.
+
+### A moving lid is not a dead inlet
+
+`inlet-parallel-to-patch` fired on a wall with a prescribed tangential velocity
+(a lid-driven cavity, a belt). Zero flux through a moving wall is correct, so the
+rule now skips patches whose mesh type is `wall`; non-wall patches keep the
+warning.
+
+Tests 392 → 394.
+
 ## v0.9.58
 
 A report from a session that developed a *library* rather than a case: the

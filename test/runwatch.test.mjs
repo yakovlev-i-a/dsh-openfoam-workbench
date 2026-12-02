@@ -155,6 +155,41 @@ test('steady detection reads system/<region>/fvSchemes and system/fvSchemes', ()
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test('run_watch reports the whole log step count, and solver_status honours lines', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-runs-steps-'))
+  const caseDir = join(root, 'case')
+  const runs = join(caseDir, '.openfoam-runs')
+  mkdirSync(runs, { recursive: true })
+  const log = join(runs, 'long.log')
+  // 2000 steps, but only the tail fits in the 200 KB window the poller reads.
+  const step = (i) => `Time = ${(i * 1e-4).toFixed(6)}s\nCourant Number mean: 0.01 max: 0.02\nsolving for p, Initial residual = 1e-05, Final residual = 1e-08, No Iterations 2\n`
+  const filler = 'x'.repeat(200)
+  let text = ''
+  for (let i = 1; i <= 2000; i++) text += step(i) + (i % 50 === 0 ? filler + '\n' : '')
+  text += 'End\n'
+  writeFileSync(log, text)
+  writeFileSync(join(runs, 'runSTEPS.json'), JSON.stringify({ id: 'runSTEPS', casePath: caseDir, runsDir: runs, log, argv: ['foamRun'], command: 'foamRun', pid: 0, startedAt: Date.now() - 5000, status: 'running' }))
+  try {
+    resetRunDirCache()
+    const tools = mount({ caseRoots: [root] })
+    const w = await tools.openfoam_run_watch.execute({ run_id: 'runSTEPS', casePath: caseDir })
+    assert.equal(w.ok, true, w.error)
+    assert.equal(w.state, 'finished')
+    assert.equal(w.steps, 2000, 'the absolute step count, not the count inside the tail window')
+    assert.ok(w.stepsInWindow <= w.steps)
+
+    const s3 = await tools.openfoam_solver_status.execute({ run_id: 'runSTEPS', casePath: caseDir, lines: 3 })
+    assert.equal(s3.ok, true, s3.error)
+    assert.equal(s3.logTailLines, 3)
+    const kept = s3.logTail.split('\n')
+    assert.equal(kept.length, 3)
+    assert.ok(s3.logTail.length < String(text).length / 10, 'three lines, not three kilobytes')
+    const sDefault = await tools.openfoam_solver_status.execute({ run_id: 'runSTEPS', casePath: caseDir })
+    assert.equal(sDefault.logTailLines, 40)
+    assert.ok(sDefault.logTail.split('\n').length <= 40)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('a run in a case outside caseRoots is reachable when casePath is given', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-runs-out-'))
   const caseDir = join(root, 'deep', 'case')
