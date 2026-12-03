@@ -7,6 +7,26 @@
   names the times it found and asks for `decomposePar -time <t> -constant` (`-force` when
   the partition changed). Reported from a session that lost a restart to it.
 
+- **`skills/openfoam-combustion`** — the general combustion skill: the reaction model of
+  each flavour (`constant/reactionProperties` in org with no switch, `combustionProperties`
+  with `active` in com), the "Reaction model not active" failure and its org-14 `fvModel`
+  half, model choice (`laminar`/`EDC`/`PaSR`/`FSD`) with the mesh consequence, the ODE
+  integrator (`seulex`, `absTol`/`relTol`, why the stock `relTol 1e-1` is a compromise),
+  the `alphaY`/`alphaTemp` limiters that are off by default, a composition that can burn
+  (species sum, the 298.15 K enthalpy reference, `inletOutlet` seeding a second flame) and
+  three proofs that heat release is real.
+- `docs/design.md` gained "how a skill gets discovered: the description is the router" —
+  the four-part description contract (trigger, payload, promise, boundaries), the
+  front-loading rule forced by DSH's 500-character cut, the difference between what
+  `test/skills.test.mjs` can check and what is a review duty, and the two-level convention
+  (siblings with boundaries versus an umbrella skill that routes in its body).
+- Three checks were wrong on stock tutorials and are fixed: `closed-domain-no-pref` no
+  longer fires for a compressible solver (the equation of state supplies the pressure);
+  `outlet-inletvalue-fresh` requires an injected *composition*, not merely a colder
+  `inletValue` (`counterFlowFlame2D` legitimately has one); `chem-rtol-loose` moved from
+  `relTol > 1e-4` to `> 1e-1`, and the two missing-limiter rules became `info` — stock
+  cases omit both, so the advice must not compete with real findings.
+
 ## v0.9.65
 
 **A case can be wrong in ways that run to `End`.** A session reproducing a 1D

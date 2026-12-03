@@ -325,6 +325,10 @@
       "description": "dd382c498c0f803f"
     },
     {
+      "name": "openfoam-combustion",
+      "description": "4ec3e1ab3209558b"
+    },
+    {
       "name": "openfoam-library-dev",
       "description": "ed8fac36ffdc1e3e"
     },

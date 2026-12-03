@@ -140,7 +140,7 @@ test('a well-set reacting case produces no chemistry findings', () => {
 test('loose tolerances, missing limiters and unbounded species convection are reported', () => {
   const rules = checkChemistry(
     chemCase({
-      chem: 'FoamFile { class dictionary; object chemistryProperties; }\nchemistry on;\node\n{\n    solver Euler;\n    absTol 1e-3;\n    relTol 1e-2;\n}\n',
+      chem: 'FoamFile { class dictionary; object chemistryProperties; }\nchemistry on;\node\n{\n    solver Euler;\n    absTol 1e-3;\n    relTol 1;\n}\n',
       fvsol: 'FoamFile { class dictionary; object fvSolution; }\nPIMPLE\n{\n    nCorrectors 2;\n}\n',
       schemes: 'FoamFile { class dictionary; object fvSchemes; }\ndivSchemes\n{\n    div(phi,Yi_h)   Gauss linear;\n}\n',
     }),

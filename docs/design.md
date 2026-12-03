@@ -60,8 +60,68 @@ does **not** exist: a sample is a mode of `field_stats`, and most cases already 
 it as a function object.
 
 Corollary: when a tool is redundant, it is removed, and the removal is a feature
-(v0.9.41 took the surface from 69 to 53 tools and 12 to 11 skills for exactly this
+(v0.9.41 took the surface from 69 to 53 tools and dropped one skill for exactly this
 reason). Growth by addition is how a catalog becomes unusable.
+
+## 2a — how a skill gets discovered: the description is the router
+
+There is no keyword matching, no tag and no embedding anywhere in the harness. The
+skill tool renders a catalog of `- \`name\`: description` lines (each description
+truncated at 500 characters) into the session prompt, and **the model decides** from
+those lines whether to load a body. A skill whose body is perfect but whose
+description is a topic list is a skill that never loads.
+
+So a description is a contract with four parts, in this order:
+
+| part | why it is there | example (`openfoam-amr`) |
+|---|---|---|
+| trigger — an observable sign, in the words a user would type | the model matches the task, not the field name | "Use when a case must refine its own mesh while it runs — a refiner in `constant/dynamicMeshDict`" |
+| the payload — what the body actually contains | tells the model the load is worth it | "the keys each flavour reads with `lookup()`/`get()`, the `correctFluxes` table and the `pcorr` entry" |
+| a verifiable promise | the body must honour it | "how to prove refinement happened" |
+| boundaries — sibling skills by name | stops two skills competing, and routes the near-miss | "A static mesh is `openfoam-meshing`, a refinement study is `openfoam-mesh-independence`" |
+
+Rules that follow from the mechanics:
+
+- **Front-load.** The cut at 500 characters removes the tail, so the boundary
+  sentences go before the long payload sentence, never after it.
+- **Never promise what the body does not contain.** A description that oversells is
+  worse than a short one: the model loads the skill, finds nothing, and falls back to
+  bash with the trust already spent.
+- **The trigger must be a symptom, not a topic.** "Adaptive mesh refinement" matches
+  every request that mentions a mesh; "a refiner in `constant/dynamicMeshDict`"
+  matches one.
+- **Boundaries are written from the loser's point of view** in the sibling that is
+  less likely to be chosen: the narrow skill names the general one, so the general
+  one can stay readable.
+
+`test/skills.test.mjs` enforces the mechanical half (40–500 characters, and two
+descriptions that share three or more trigger words must name each other). The other
+half — that the payload exists and the promise is true — is a review duty, not a test:
+it is the first thing to check when a body is edited, and the description is edited in
+the same commit.
+
+### Two-level skills
+
+There is no parent/child mechanism: the catalog is flat and `skill` loads exactly one
+body per call (several may be loaded in sequence, and the harness asks for *all*
+applicable skills). Hierarchy is therefore a **convention**, and there are two honest
+ways to get it:
+
+1. **Siblings with boundaries** (what this bundle does). Every skill is in the catalog;
+   each names the neighbours it must not be confused with. Cost: one catalog line per
+   skill (~120–330 bytes), no body until it is loaded.
+2. **An umbrella skill that routes in its body**: the model loads the umbrella, reads
+   a table, and loads the branch it needs. Cost: two loads instead of one, and the
+   umbrella body must stay small enough to be worth it; benefit: the branches can be
+   very narrow without competing for catalog space.
+
+Prefer (1) while the number of skills is below ~25 and each description can state a
+symptom. Prefer (2) when a family has one entry point ("combustion") and several
+procedures that would otherwise dominate the catalog. Mixing them is fine: an umbrella
+may be one of the siblings and name its branches as boundaries.
+
+What does **not** work: a "mother" skill that contains the branches as sections. It
+costs the whole body on every match, which is exactly what the catalog exists to avoid.
 
 ## 3. Principles
 

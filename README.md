@@ -1,13 +1,13 @@
 # OpenFOAM Workbench (dsh-openfoam-workbench)
 
-A native **DeepSeek Harness** plugin for OpenFOAM: 60 tools and 16 on-demand
+A native **DeepSeek Harness** plugin for OpenFOAM: 60 tools and 17 on-demand
 skills for case setup, inspection, meshing, solver development, multi-region CHT
 runs, durable background jobs, off-screen renders, paper reproduction and an
 experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.65 · 60 tools · 16 skills** · validated on **OpenFOAM 14**
+**v0.9.65 · 60 tools · 17 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -152,11 +152,13 @@ defaultDistribution: org
   of a PDF (`pdf_text`), papers, experience, and a usage self-audit that also
   reports the cumulative counts in the profile storage. Verdicts on huge logs read only the tail (`logTailBytes`, 4 MB
   by default) instead of the whole file.
-- **Skills** (`SKILL.md`, load on demand, 16): case-builder, cht, lts-ch,
+- **Skills** (`SKILL.md`, load on demand, 17): case-builder, cht, lts-ch,
   solver-development, library-dev (a run-time library in its own repo), code-modify,
   meshing, amr (adaptive refinement: the dictionaries, the flux table, the two
   flavours' different meaning for the same pair), radiation (which model, the
-  dictionary, the boundaries each flavour has), mesh-independence, schemes (which
+  dictionary, the boundaries each flavour has), combustion (which reaction model, the ODE
+  integrator, the limiters that are off by default, a composition that can burn),
+  mesh-independence, schemes (which
   fvSchemes entry, what a limiter coefficient really does), stats (single case and
   sweeps), transient-settling (has it settled, and on which mesh), viz,
   paper-reproduction, self-evolution. A test keeps every referenced tool registered,

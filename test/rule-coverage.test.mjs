@@ -211,7 +211,7 @@ const FIXTURES = {
     files: { 'constant/chemistryProperties': `${H}chemistry on;\node { solver seulex; absTol 1e-6; relTol 1e-8; }\ninitialChemicalTimeStep 1e-9;\n` },
   },
   'chem-rtol-loose': {
-    files: { 'constant/chemistryProperties': `${H}chemistry on;\node { solver seulex; absTol 1e-12; relTol 1e-2; }\ninitialChemicalTimeStep 1e-9;\n` },
+    files: { 'constant/chemistryProperties': `${H}chemistry on;\node { solver seulex; absTol 1e-12; relTol 1; }\ninitialChemicalTimeStep 1e-9;\n` },
   },
   'chem-initial-step-missing': {
     files: { 'constant/chemistryProperties': `${H}chemistry on;\node { solver seulex; absTol 1e-12; relTol 1e-8; }\n` },
@@ -328,7 +328,13 @@ const FIXTURES = {
       '0/T': field(
         'volScalarField',
         `internalField uniform 300;\n${bf(
-          `    inlet\n    {\n        type fixedValue;\n        value uniform 496;\n    }\n    outlet\n    {\n        type inletOutlet;\n        inletValue uniform 496;\n        value uniform 1200;\n    }`,
+          `    inlet\n    {\n        type fixedValue;\n        value uniform 496;\n    }\n    outlet\n    {\n        type inletOutlet;\n        inletValue\n        {\n            T uniform 496;\n            CH4 0.09;\n        }\n        value uniform 1200;\n    }`,
+        )}`,
+      ),
+      '0/CH4': field(
+        'volScalarField',
+        `internalField uniform 0.09;\n${bf(
+          `    inlet\n    {\n        type fixedValue;\n        value uniform 0.09;\n    }\n    outlet\n    {\n        type inletOutlet;\n        inletValue uniform 0.09;\n    }`,
         )}`,
       ),
       '0/U': field(
