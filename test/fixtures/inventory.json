@@ -297,7 +297,7 @@
     },
     {
       "name": "openfoam_vtk",
-      "description": "c4a94e356e19e286",
+      "description": "2f11167cd56be2fa",
       "parameters": "98b2a57928fd4684"
     }
   ],
@@ -305,7 +305,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "f3d83a8241882099"
+    "text": "dcebcc43515134ca"
   },
   "skills": [
     {

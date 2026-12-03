@@ -39,6 +39,8 @@ tools to inspect, set up, run and verify cases.
   wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
   openfoam_lts_report; STL -> openfoam_stl_generate; every patch typed `patch`
   -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk.
+- a value over many written times -> let the reader do it: pvpython on the decomposed
+  case (`CaseType='Decomposed Case'`), not foamToVTK and not one tool call per time.
 - a long run -> openfoam_run_solver_async, then wait with openfoam_run_watch or end
   the turn: the harness job's End wakes you. Never poll a run on a timer.
 

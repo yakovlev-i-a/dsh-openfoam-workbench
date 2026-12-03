@@ -17,6 +17,12 @@ description: Generate diagnostic and publication figures from an OpenFOAM case �
 - **No GL needed**: residual history, probe/forceCoeffs/QoI history → `python3` + `matplotlib`/`numpy` on `log.<solver>` and `postProcessing/*`. Always available, even headless.
 - **Needs GL**: field contours, streamlines, mesh views → `openfoam_render` (pvpython). ParaView 6.x renders off-screen headless (no DISPLAY); legacy 5.x GLX builds need xvfb or an OSMesa/EGL build.
 - Fallback when GL is unavailable: `foamToVTK` the case and hand the VTK files to the user, or plot line/probe data with matplotlib.
+- **A quantity over many times is not a picture**: do not loop over times with
+  `foamToVTK` or per-time tool calls. Read the case with pvpython's OpenFOAM reader and
+  `CaseType = 'Decomposed Case'` — it opens `processor*/<time>/` in place (no
+  `reconstructPar`, no copy) and one reader serves every time step. Measured: 2904 layers
+  in 68 s (≈23 ms per step) on a 32-partition case. `openfoam_vtk` is for handing files to
+  someone, and `openfoam_render` is for one frame.
 
 ## Camera: a plate is not a 3D box
 `openfoam_render` has a `view` preset, and for thin domains it is the difference

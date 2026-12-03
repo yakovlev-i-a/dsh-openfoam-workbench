@@ -363,6 +363,42 @@ itself, so the answer holds either way. Two practical notes:
 - a decomposed run keeps its times in `processor*/` until `reconstructPar`, and
   `-time` on a serial case with no such time selects nothing.
 
+### Reading a quantity over thousands of times: let the reader do it
+
+`openfoam_vtk` exists for the case where someone needs the *files*. It is the wrong
+tool for a series: it writes a whole reconstructed copy of the case, and a decomposed
+run of 2904 times with 32 partitions would also mean parsing ~93 000 ASCII field files
+if the reading were done per time.
+
+A reader does it differently. ParaView's OpenFOAM reader has a `Case Type` property —
+the library's own message when a `processor*` tree is opened as reconstructed is *"If
+you are trying to read a parallel decomposed case, set Case Type to Decomposed Case"* —
+and with `CaseType="Decomposed Case"` it reads `processor*/<time>/<region>/<field>` in
+place, keeps one reader for the whole series and no reconstruction is written.
+Measured on a real CHT case: **2904 time layers in 68 s (≈23 ms per step), no
+`reconstructPar`, no extra bytes on disk.**
+
+```python
+from paraview.simple import OpenFOAMReader, PassArrays
+reader = OpenFOAMReader(FileName='/abs/path/case.foam')
+reader.CaseType = 'Decomposed Case'        # the whole point: no reconstructPar
+reader.MeshRegions = ['/fluid/internalMesh']  # or the union ParaView exposes
+# then walk reader.TimestepValues and extract with a Slice/Probe/Integrate Variables
+```
+
+Rules of thumb, in order of preference:
+
+| the question | the route |
+|---|---|
+| one time, or a handful | `openfoam_field_stats`, `openfoam_profile`, `openfoam_fo_series` — no utility, no copy, works read-only |
+| a history a function object already writes | `openfoam_fo_series` (it merges restart directories) |
+| a quantity at every time step, or through a plane/surface on a big decomposed case | pvpython with the OpenFOAM reader, `CaseType="Decomposed Case"` |
+| someone needs the files (external tool, archive, no ParaView) | `openfoam_vtk` |
+
+The cost of getting this wrong is asymmetric: the per-time route is not merely slower,
+it is the one that makes an agent write a hand-made VTK pipeline and then reconstruct
+the case into 30 GB.
+
 ## A long run needs a watchdog, not hope
 
 `openfoam_run_solver_async` starts the process, records it in the workbench

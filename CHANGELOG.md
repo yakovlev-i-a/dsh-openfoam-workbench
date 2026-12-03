@@ -27,6 +27,13 @@
   `relTol > 1e-4` to `> 1e-1`, and the two missing-limiter rules became `info` — stock
   cases omit both, so the advice must not compete with real findings.
 
+- **ParaView where it is the cheaper reader.** `openfoam_vtk` now says when *not* to use
+  it: it writes a whole reconstructed copy, while the ParaView OpenFOAM reader opens a
+  decomposed case in place (`CaseType="Decomposed Case"`, no `reconstructPar`) and serves
+  every time step from one reader. `CORE.md`, `docs/conventions.md` ("Reading a quantity
+  over thousands of times: let the reader do it", with the measured 2904 layers in 68 s
+  and the ~93 000-file alternative), and the `viz`/`stats` skills carry the same rule, so
+  an agent stops building a hand-made VTK pipeline for a history.
 ## v0.9.65
 
 **A case can be wrong in ways that run to `End`.** A session reproducing a 1D

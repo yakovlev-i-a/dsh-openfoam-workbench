@@ -45,6 +45,12 @@ Compare two independent reads (log parse vs function-object / PyVista): `rel = |
 ## Tools
 `openfoam_residual_series`, `openfoam_solve_verify`, `openfoam_render`; `bash` + `python3` for the snippets.
 
+For a quantity at **every** written time on a decomposed case, do not call a per-time
+tool in a loop and do not `reconstructPar`: read the case once with pvpython's OpenFOAM
+reader (`CaseType = 'Decomposed Case'`) and walk `reader.TimestepValues` — 2904 layers
+in 68 s is a measured number, and it writes nothing to disk. One time, or a handful, is
+what `openfoam_field_stats` / `openfoam_profile` / `openfoam_fo_series` are for.
+
 ## Pattern N — several cases: the QoI table
 Once single-case extraction works, a sweep is the same recipe per case plus one table.
 1. **Collect**: for every case read the solver and parameters (`controlDict`, `0/`), and the run status — keep only runs whose log ends in `End` with no FATAL; record why a case was excluded.
