@@ -277,6 +277,61 @@ const FIXTURES = {
       'constant/polyMesh/cellZones': `${H}1\n(\n    otherZone\n    {\n        type cellZone;\n        cellLabels List<label> 0();\n    }\n)\n`,
     },
   },
+  // --- a chemistry block with no reaction model, dead fvModels, legacy sample sets ---
+  'chem-reaction-model-missing': {
+    files: {
+      'constant/chemistryProperties': `${H}chemistry   on;\ninitialChemicalTimeStep 1e-9;\node { solver seulex; absTol 1e-12; relTol 1e-6; }\n`,
+      '0/CH4': field('volScalarField', 'internalField uniform 0.1;\n'),
+      '0/O2': field('volScalarField', 'internalField uniform 0.2;\n'),
+      '0/T': field('volScalarField', 'internalField uniform 300;\n'),
+    },
+  },
+  'decompose-subdomains-mismatch': {
+    files: {
+      'system/decomposeParDict': `${H}numberOfSubdomains 5;\nmethod simple;\nsimpleCoeffs { n (2 2 1); }\n`,
+      'processor0/.keep': '',
+      'processor1/.keep': '',
+      'processor2/.keep': '',
+    },
+  },
+  'fvmodels-dead-location': {
+    files: {
+      'system/fvModels': `${H}heat\n{\n    type semiImplicitSource;\n}\n`,
+    },
+  },
+  'fvmodels-wrapped': {
+    files: {
+      'constant/fvModels': `${H}fvModels\n{\n    heat\n    {\n        type semiImplicitSource;\n    }\n}\n`,
+    },
+  },
+  'source-volume-mode-absolute': {
+    files: {
+      'constant/fvModels': `${H}burner\n{\n    type semiImplicitSource;\n    volumeMode absolute;\n    selectionMode cellZone;\n    cellZone burner;\n    sources\n    {\n        h\n        {\n            explicit 1.94e11;\n            implicit -2e8;\n        }\n    }\n}\n`,
+    },
+  },
+  'sample-set-legacy-type': {
+    files: {
+      'system/sampleDict': `${H}interpolationScheme cellPoint;\nsetFormat raw;\nsets\n{\n    axis\n    {\n        type uniform;\n        axis x;\n        start (0 0 0);\n        end (1 0 0);\n        nPoints 50;\n    }\n}\n`,
+    },
+  },
+  'outlet-inletvalue-fresh': {
+    files: {
+      'constant/chemistryProperties': `${H}chemistry on;\node { solver seulex; absTol 1e-12; relTol 1e-6; }\n`,
+      'constant/reactionProperties': `${H}reactionModel laminar;\n`,
+      '0/T': field(
+        'volScalarField',
+        `internalField uniform 300;\n${bf(
+          `    inlet\n    {\n        type fixedValue;\n        value uniform 496;\n    }\n    outlet\n    {\n        type inletOutlet;\n        inletValue uniform 496;\n        value uniform 1200;\n    }`,
+        )}`,
+      ),
+      '0/U': field(
+        'volVectorField',
+        `internalField uniform (0.5 0 0);\n${bf(
+          `    inlet\n    {\n        type fixedValue;\n        value uniform (0.5 0 0);\n    }\n    outlet\n    {\n        type zeroGradient;\n    }`,
+        )}`,
+      ),
+    },
+  },
   // --- radiation (the fvModel is the switch; the flavours differ) ---
   'radiation-properties-missing': {
     files: {

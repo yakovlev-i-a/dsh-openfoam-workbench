@@ -1,3 +1,45 @@
+## v0.9.65
+
+**A case can be wrong in ways that run to `End`.** A session reproducing a 1D
+premixed flame with DRM-19 spent most of its time on failures that print nothing
+useful: chemistry that never happened, a source term written into a file nobody
+opens, a source multiplied by $10^{14}$, and an outlet that injected the fresh
+mixture into the products. This release turns each of them into a doctor rule, and
+fixes the three small things the same session hit in the plugin itself.
+
+### A reused log name made a new run look finished
+
+The launch wrapper sources a bashrc before `exec … >"$log"`, so for a second or two
+the **previous** run's file is still on disk. With a reused `logName` the first
+snapshot read its `End` and reported `status: success, lastTime: 0.5` at zero bytes
+written — the new run was declared finished before it started, and the job settled.
+The log is now emptied **before** the spawn (`test/logtruncate.test.mjs`).
+
+### Three smaller things
+
+- `openfoam_dict_set` says so when a run of the case is alive and the dictionary is
+  under `system/`: OpenFOAM re-opens it on the next step
+  (`fileModificationChecking`), so the edit is not harmless. The reply carries
+  `runNote` and `liveRuns`; the change is still allowed.
+- `openfoam_profile` defaults to **one bin per cell** (10…200) instead of one per
+  eight. A 0.2 mm fuel dip in a 35 mm flame used to be averaged into 0.9 mm bins and
+  read as "no effect". The reply now reports `binResolution` (cells per bin) and a
+  `binNote` when the curve is coarser than the field.
+
+### Seven setup rules (`openfoam_check`)
+
+`chem-reaction-model-missing` (org reads `constant/[region/]reactionProperties`,
+com `combustionProperties`), `fvmodels-dead-location` (v14 reads
+`constant/fvModels` then `constant/fvOptions` and stops — a file in `system/` is
+never opened), `fvmodels-wrapped`, `source-volume-mode-absolute`
+(`Su = value/V_zone`), `sample-set-legacy-type` (`uniform` -> `lineUniform` in
+v14), `decompose-subdomains-mismatch`, `outlet-inletvalue-fresh`.
+
+Every rule has a fixture that must fire and a control case that must stay silent
+(`test/rule-coverage.test.mjs`, `test/setupchecks.test.mjs`).
+
+Tools 60, skills 16, tests 435 -> 450 counted with `node --test test/*.test.mjs`.
+
 ## v0.9.64
 
 **A run is not its leader, and "the leader pid is dead" is not "the run is over".**

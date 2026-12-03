@@ -262,6 +262,34 @@ Periodic checking is a scheduled task, never a timer inside the plugin. The live
 profile also caps consecutive wake-ups (`tool-jobs: maxConsecutiveWakes: 6`), so a
 run that crashes in a restart loop cannot wake the session forever.
 
+## Setup mistakes that run to `End`
+
+A case can be wrong in ways that no residual, no `End` and no picture reveals. Each
+of these is a rule in `openfoam_check`, and each was reported from a real session
+that lost hours to it:
+
+| rule | what it catches |
+| --- | --- |
+| `chem-reaction-model-missing` | `chemistryProperties` and species fields, but neither `constant/reactionProperties` (org-14) nor `constant/combustionProperties` (com). The log says "Reaction model not active" once, then the species equations carry no source terms. |
+| `fvmodels-dead-location` | `system/fvModels` or `system/fvOptions`. v14 opens `constant/fvModels`, falls back to `constant/fvOptions`, and stops — a file in `system/` is never read, not even `system/fvOptions`. |
+| `fvmodels-wrapped` | Models wrapped in `fvModels { … }` inside `constant/fvModels`. `foamDictionary` parses it; the solver stops with "keyword type is undefined". |
+| `source-volume-mode-absolute` | `semiImplicitSource` with `volumeMode absolute` and a value that looks volumetric. The dictionary number is divided by the **volume of the zone** (`Su = value/V_zone`), so a W/m³ figure is amplified by $1/V$ and the zone reaches equilibrium at once — the excess leaves as an acoustic wave. `specific` writes per m³. |
+| `sample-set-legacy-type` | `sets { type uniform; }`. v14 registers `lineUniform`, `lineCell`, `lineFace`, `arcUniform`, `boxUniform`. |
+| `decompose-subdomains-mismatch` | `numberOfSubdomains` different from the `processor*` directories that exist. `decomposePar` reads the dictionary, not `-np`. |
+| `outlet-inletvalue-fresh` | `inletOutlet` at an outlet with `inletValue` equal to the fresh inlet mixture. Reverse flow then injects reactants into products and a second flame grows at the boundary a few milliseconds after a "clean" start. |
+
+Two more facts a check cannot decide, so they live here:
+
+- **The enthalpy reference is 298.15 K.** `janafThermo` integrates `hs` from the
+  standard state, so the equilibrium enthalpy of a burner at 496 K is about
+  $215456\ \mathrm{J/kg}$, not the value obtained from 0 K. `h = Su/|Sp|` for a
+  `semiImplicitSource` on `h` must use that scale; an error of 10 % in the enthalpy
+  moves the plateau by tens of kelvin and looks like physics.
+- **`topoSetDict` in v14 wants a set type and a source.** Each entry needs
+  `cellSet`/`cellZoneSet` (or another set type) plus a `source` (`boxToCell`,
+  `setToCellZone`, …), and `boxToCell` also needs `action new;`. `topoSet` itself
+  reports itself as superseded by `createZones` but still works.
+
 ## Reading your own sources
 
 `openfoam_read_source`, `openfoam_source_search` and `openfoam_find_source` default

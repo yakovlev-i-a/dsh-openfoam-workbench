@@ -213,3 +213,28 @@ test('a run in a case outside caseRoots is reachable when casePath is given', as
     assert.equal(seen.lastTime, 0.1)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('dict_set warns that a live run will re-read the dictionary', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-live-'))
+  const caseDir = join(root, 'case')
+  mkdirSync(join(caseDir, 'system'), { recursive: true })
+  writeFileSync(join(caseDir, 'system', 'controlDict'), 'FoamFile { version 2.0; format ascii; }\napplication icoFoam;\nendTime 1;\ndeltaT 0.001;\n')
+  const runs = join(caseDir, '.openfoam-runs')
+  mkdirSync(runs, { recursive: true })
+  writeFileSync(join(runs, 'runLIVE.log'), 'Time = 0.002s\nCourant Number max: 0.1\n')
+  writeFileSync(join(runs, 'runLIVE.json'), JSON.stringify({ id: 'runLIVE', casePath: caseDir, runsDir: runs, log: join(runs, 'runLIVE.log'), command: 'icoFoam', argv: ['icoFoam'], pid: process.pid, pgid: process.pid, startedAt: Date.now(), status: 'running' }))
+  try {
+    resetRunDirCache()
+    const tools = mount({ caseRoots: [root] })
+    const preview = await tools.openfoam_dict_set.execute({ casePath: caseDir, file: 'controlDict', entry: 'endTime', value: '2' })
+    assert.equal(preview.preview, true)
+    assert.match(preview.runNote, /runLIVE/)
+    assert.match(preview.runNote, /re-opened when its timestamp changes/)
+    assert.deepEqual(preview.liveRuns.map((r) => r.runId), ['runLIVE'])
+    // A dictionary outside system/ is not re-read, so the note stays away.
+    mkdirSync(join(caseDir, 'constant'), { recursive: true })
+    writeFileSync(join(caseDir, 'constant', 'transportProperties'), 'FoamFile { version 2.0; format ascii; }\nnu 1e-05;\n')
+    const other = await tools.openfoam_dict_set.execute({ casePath: caseDir, file: 'transportProperties', entry: 'nu', value: '2e-05' })
+    assert.equal(other.runNote, undefined)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
