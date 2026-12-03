@@ -277,6 +277,7 @@ that lost hours to it:
 | `sample-set-legacy-type` | `sets { type uniform; }`. v14 registers `lineUniform`, `lineCell`, `lineFace`, `arcUniform`, `boxUniform`. |
 | `decompose-subdomains-mismatch` | `numberOfSubdomains` different from the `processor*` directories that exist. `decomposePar` reads the dictionary, not `-np`. |
 | `outlet-inletvalue-fresh` | `inletOutlet` at an outlet with `inletValue` equal to the fresh inlet mixture. Reverse flow then injects reactants into products and a second flame grows at the boundary a few milliseconds after a "clean" start. |
+| `decompose-mesh-only-at-a-time` | A decomposition whose mesh sits only in `processor*/<time>/polyMesh`, with no `processor*/constant/polyMesh`. `decomposePar -time <t>` writes the mesh of that time and no constant mesh, so a solver starting from constant dies with `Cannot find file "points" in directory "polyMesh"` — and that is exactly what a restart on a refined or moving mesh does. Measured on a two-time case: `-time 0.5` gave only `processor0/0.5`, `-time 0.5 -constant` gave both. |
 
 Two more facts a check cannot decide, so they live here:
 
@@ -285,6 +286,12 @@ Two more facts a check cannot decide, so they live here:
   $215456\ \mathrm{J/kg}$, not the value obtained from 0 K. `h = Su/|Sp|` for a
   `semiImplicitSource` on `h` must use that scale; an error of 10 % in the enthalpy
   moves the plateau by tens of kelvin and looks like physics.
+- **A decomposition is not refreshed by `-time` alone.** Once `processor*/constant/polyMesh`
+  exists it is not touched by a later `decomposePar -time <t>`, and when the mesh has moved
+  into a time directory (AMR, a moving mesh) `-time` writes only `processor*/<t>/`. Pass
+  `-constant` with the time, and `-force` when the partition changed:
+  `decomposePar -time 5 -constant -force`.
+
 - **`topoSetDict` in v14 wants a set type and a source.** Each entry needs
   `cellSet`/`cellZoneSet` (or another set type) plus a `source` (`boxToCell`,
   `setToCellZone`, …), and `boxToCell` also needs `action new;`. `topoSet` itself

@@ -1,3 +1,12 @@
+## Unreleased
+
+- `openfoam_check` gained `decompose-mesh-only-at-a-time`: a decomposition whose mesh
+  lives only in `processor*/<time>/polyMesh` (what `decomposePar -time <t>` produces after
+  AMR or on a moving mesh) leaves no `processor*/constant/polyMesh`, and a solver starting
+  from constant stops with `Cannot find file "points" in directory "polyMesh"`. The rule
+  names the times it found and asks for `decomposePar -time <t> -constant` (`-force` when
+  the partition changed). Reported from a session that lost a restart to it.
+
 ## v0.9.65
 
 **A case can be wrong in ways that run to `End`.** A session reproducing a 1D

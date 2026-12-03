@@ -286,6 +286,13 @@ const FIXTURES = {
       '0/T': field('volScalarField', 'internalField uniform 300;\n'),
     },
   },
+  'decompose-mesh-only-at-a-time': {
+    files: {
+      'system/decomposeParDict': `${H}numberOfSubdomains 2;\nmethod simple;\n`,
+      'processor0/0.5/polyMesh/points': 'FoamFile { version 2.0; format ascii; }\n',
+      'processor1/0.5/polyMesh/points': 'FoamFile { version 2.0; format ascii; }\n',
+    },
+  },
   'decompose-subdomains-mismatch': {
     files: {
       'system/decomposeParDict': `${H}numberOfSubdomains 5;\nmethod simple;\nsimpleCoeffs { n (2 2 1); }\n`,

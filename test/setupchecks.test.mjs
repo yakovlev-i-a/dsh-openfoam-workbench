@@ -80,3 +80,29 @@ test('a decomposition that matches its processor directories is not a finding', 
   })
   assert.ok(!rules(checkCase(root)).includes('decompose-subdomains-mismatch'))
 })
+
+// Measured on a two-time case: `decomposePar -time 0.5` writes processor*/0.5/
+// with the mesh and no processor*/constant/, and a solver starting from constant
+// stops with `Cannot find file "points" in directory "polyMesh"`.
+const PROC_MESH = 'FoamFile { version 2.0; format ascii; }\n'
+
+test('a decomposition that also holds the constant mesh is not a finding', () => {
+  const root = tmpCase({
+    'processor0/constant/polyMesh/points': PROC_MESH,
+    'processor0/0.5/polyMesh/points': PROC_MESH,
+  })
+  assert.ok(!rules(checkCase(root)).includes('decompose-mesh-only-at-a-time'))
+})
+
+test('a decomposition whose mesh is only at a time is reported', () => {
+  const root = tmpCase({
+    'processor0/0.5/polyMesh/points': PROC_MESH,
+    'processor1/0.5/polyMesh/points': PROC_MESH,
+    'system/decomposeParDict': `${H}numberOfSubdomains 2;\nmethod simple;\n`,
+  })
+  const found = checkCase(root).find((f) => f.rule === 'decompose-mesh-only-at-a-time')
+  assert.ok(found, 'the rule must fire')
+  assert.equal(found.severity, 'warn')
+  assert.match(found.title, /only at t = 0\.5/)
+  assert.match(found.fix, /decomposePar -time 0\.5 -constant/)
+})
