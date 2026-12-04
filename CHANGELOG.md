@@ -21,7 +21,11 @@ during a live run only *warned*, and a run died on an `endTime` edit made for a 
 
 ### A skill for the 1D burner flame
 
-`openfoam-burner-flame` (18th skill): `foamRun` + `multicomponentFluid`, the laminar
+`openfoam-burner-flame` (18th skill) now opens with the configuration itself: what
+"burner-stabilized" means (the flame sits where $S_u$ meets $U_{in}$, so its position is a
+result), a three-row table separating it from a freely propagating flame and from a 3D
+combustor, and the two independent controls with blow-off and flashback named. Then:
+`foamRun` + `multicomponentFluid`, the laminar
 reaction model, ODE tolerances per mechanism size, the burner as a `cellZone` with
 `semiImplicitSource` in `volumeMode specific` (the `absolute` amplification worked out),
 an outlet whose `inletValue` must be the burnt mixture, a `lineUniform` profile through
