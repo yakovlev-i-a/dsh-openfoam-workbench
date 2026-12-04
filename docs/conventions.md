@@ -399,6 +399,14 @@ The cost of getting this wrong is asymmetric: the per-time route is not merely s
 it is the one that makes an agent write a hand-made VTK pipeline and then reconstruct
 the case into 30 GB.
 
+## Two reasons a render shows the wrong thing
+
+**A window on a seam cannot be made with `zoom`.** The camera is fitted to the whole domain, so a 1.5 mm window inside a 58 mm plate is a few pixels, and `zoom` magnifies the fit rather than the window — past ~8 it clips the geometry and the picture fills with cut faces. Pass `bounds: [[x0,y0,z0],[x1,y1,z1]]`: the cells whose centre is inside the box are kept (a real subset, not a camera trick), the camera is fitted to what is left, and the reply reports `crop.cells`. The hint that says so appears by itself when the domain's aspect ratio is above 5 and no crop was asked for.
+
+**A field written later is not a field of the case.** `OpenFOAMReader` lists the arrays of the time it opened, so `cellLevelField`, which the refiner writes from the first refinement onwards, is absent at `t=0` and the render used to answer "field not available" while `0.05/cellLevelField` sat on disk. The renderer now reads that file itself when the reader's list lacks the name (scalar fields; the reply says `injected: true`), and it renders the **last** written time by default rather than the first — a transient case at `t=0` is uniform initial data.
+
+`openfoam_vtk` is still the right tool when the files themselves are needed (an external program, an archive); the renderer is for looking.
+
 ## A long run needs a watchdog, not hope
 
 `openfoam_run_solver_async` starts the process, records it in the workbench

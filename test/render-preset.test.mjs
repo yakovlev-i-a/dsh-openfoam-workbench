@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { renderPreset } from '../lib/presentation.js'
+import { aspectHint, cropBox, renderPreset } from '../lib/presentation.js'
 
 const HEADER = `FoamFile
 {
@@ -67,4 +67,30 @@ test('no readable geometry is reported, not silently mistaken for a non-plate', 
   const r = renderPreset(dir, { view: 'auto' })
   assert.equal(r.preset, 'custom')
   assert.equal(r.bounds, null)
+})
+
+test('a crop box is accepted in both spellings and validated per axis', () => {
+  assert.deepEqual(cropBox(null), { box: null, text: '', error: null })
+  assert.deepEqual(cropBox([[0, 0.033, 0], [0.0028, 0.0345, 0.0002]]), {
+    box: [0, 0.033, 0, 0.0028, 0.0345, 0.0002],
+    text: '0,0.033,0,0.0028,0.0345,0.0002',
+    error: null,
+  })
+  assert.equal(cropBox([0, 0, 0, 1, 1, 1]).error, null)
+  // The first version compared y0 with x0, so a valid box was refused as "unreadable".
+  assert.equal(cropBox([[0.04, 0.015, 0], [0.06, 0.025, 0.01]]).error, null)
+  assert.match(cropBox([[2, 0, 0], [1, 1, 1]]).error, /axis x: 2 -> 1/)
+  assert.match(cropBox([0, 0, 0, 1, 1]).error, /six numbers/)
+  assert.match(cropBox([[0, 0, 0], [1, 'x', 1]]).error, /six numbers/)
+})
+
+test('the aspect hint names bounds, and stays quiet when the frame is fine', () => {
+  const flat = { min: [0, 0.00485, 0], max: [0.0028, 0.06305, 0.0002] }
+  const hint = aspectHint(flat, null, 1)
+  assert.match(hint, /bounds=\[\[x0,y0,z0\],\[x1,y1,z1\]\]/)
+  assert.match(hint, /21:1|291:1|:\d+/)
+  // A crop answers the question; so does a frame that is not a strip.
+  assert.equal(aspectHint(flat, [0, 0.033, 0, 0.0028, 0.0345, 0.0002], 1), null)
+  assert.equal(aspectHint({ min: [0, 0, 0], max: [1, 1, 0.5] }, null, 1), null)
+  assert.equal(aspectHint(null, null, 1), null)
 })

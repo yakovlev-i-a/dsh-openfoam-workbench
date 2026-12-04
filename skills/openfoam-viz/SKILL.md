@@ -25,6 +25,10 @@ description: Generate diagnostic and publication figures from an OpenFOAM case �
   someone, and `openfoam_render` is for one frame.
 
 ## Camera: a plate is not a 3D box
+
+`zoom` magnifies the **fit**, it does not select a window: on a 2.8 x 58.2 x 0.2 mm plate a 1.5 mm seam is a few pixels wide, and `zoom` above ~8 fills the frame with cut faces. For a detail pass `bounds: [[x0,y0,z0],[x1,y1,z1]]` — the render keeps the cells inside the box, fits the camera to them, and reports `crop.cells`; the tool also says so by itself when the domain is a strip (aspect above 5) and no crop was given.
+
+A field the reader does not list (`cellLevelField` exists only from the first refinement) is read from its file, and the default time is the **last written one** — a transient case at `t=0` is uniform initial data, which is why a render of "the current state" used to look empty.
 `openfoam_render` has a `view` preset, and for thin domains it is the difference
 between a picture and a line:
 

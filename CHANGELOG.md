@@ -1,5 +1,29 @@
 ## Unreleased
 
+### A window on a seam, a field the reader does not list, and the last time by default
+
+A session produced a ParaView render of one seam by hand, with its own script, and named
+three gaps in `openfoam_render`. Two were real, and one of them was two defects at once:
+
+- `bounds: [[x0,y0,z0],[x1,y1,z1]]` crops the picture to a box — the cells whose centre
+  lies inside it are kept (`vtkExtractCells` on the fetched block), the camera is fitted
+  to what remains, and the reply carries `crop.cells`. `zoom` was the wrong tool for this
+  and always had been: it magnifies the whole-domain fit and past ~8 clips the geometry.
+  When the domain is a strip (aspect above 5) and no crop was given, the reply says so in
+  a `hint` instead of leaving the user to guess.
+- The field list came from the time the reader opened, so `cellLevelField` — written from
+  the first refinement onwards — was reported as "not a field of this case" while
+  `0.05/cellLevelField` was on disk. The renderer now reads that file itself when the
+  reader's list lacks the name (scalar fields; the reply says `injected: true`).
+- `time_step: -1` (the default, documented as "the last") rendered **t = 0**: the reader
+  was never moved. It now selects the last written time and the reply names it, because
+  an index is not a time.
+
+Discrete fields still render with a continuous colour table: `NumberOfTableValues` is not
+reachable through the Python API in ParaView 6.2, so `cellLevel 0/1` gets an interpolated
+palette. That is a known limitation of the reader, not of the tool, and the number to read
+is the histogram, not the shade.
+
 ### A registry is not a live run, and an edit on a live run is a question
 
 A session lost two runs the honest way: the log a running solver still writes lives in
