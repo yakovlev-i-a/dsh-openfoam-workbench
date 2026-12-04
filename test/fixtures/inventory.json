@@ -28,7 +28,7 @@
     {
       "name": "openfoam_clean",
       "description": "5352936a28024a51",
-      "parameters": "96c0f522428339f2"
+      "parameters": "00591b53884eef72"
     },
     {
       "name": "openfoam_clone_solver",
@@ -311,6 +311,10 @@
     {
       "name": "openfoam-amr",
       "description": "b2bdef136f8e8a88"
+    },
+    {
+      "name": "openfoam-burner-flame",
+      "description": "01b5830cae4ec1db"
     },
     {
       "name": "openfoam-case-builder",

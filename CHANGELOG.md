@@ -1,5 +1,37 @@
 ## Unreleased
 
+### A registry is not a live run, and an edit on a live run is a question
+
+A session lost two runs the honest way: the log a running solver still writes lives in
+`.openfoam-runs/`, and `openfoam_clean what:["runs"]` deleted the whole directory —
+record, log and the file the harness job was streaming, so the job had nothing left to
+follow. The same report showed the other half: `dict_set` on a `system/` dictionary
+during a live run only *warned*, and a run died on an `endTime` edit made for a template.
+
+- `openfoam_clean` never touches a live run. `what:["runs"]` now drops the **log** of a
+  finished run and keeps its record (compaction: 1.2 GB of `.openfoam-runs/` becomes a
+  readable registry); `what:["runRecords"]` drops record and log of finished runs. A run
+  still going is reported under `skipped` with its id and `t = …`.
+- `openfoam_dict_set` asks through the approval seam before writing a `system/`
+  dictionary while a run of that case is alive, and refuses when the answer is no. A
+  preview never asks, and the reason names the run ids.
+- `chem-rtol-loose` scales with the mechanism: 20+ species warn above `1e-3`, smaller
+  mechanisms above `1e-1` (what the tutorials use). A measured DRM-19 case with
+  `relTol 1e-2` returned $10^{12}$ from seulex and the flame collapsed.
+
+### A skill for the 1D burner flame
+
+`openfoam-burner-flame` (18th skill): `foamRun` + `multicomponentFluid`, the laminar
+reaction model, ODE tolerances per mechanism size, the burner as a `cellZone` with
+`semiImplicitSource` in `volumeMode specific` (the `absolute` amplification worked out),
+an outlet whose `inletValue` must be the burnt mixture, a `lineUniform` profile through
+the front, and a 20-step smoke run before the sweep. It also corrects a widespread
+recipe: **OpenFOAM.org 14 has no `thermalDiffusion` switch** — Soret is the `DT` block
+inside the laminar thermophysical transport coefficients, and without it nothing prints
+a warning.
+
+Tests 453 → 459 (`test/cleansafe.test.mjs` is new).
+
 - `openfoam_check` gained `decompose-mesh-only-at-a-time`: a decomposition whose mesh
   lives only in `processor*/<time>/polyMesh` (what `decomposePar -time <t>` produces after
   AMR or on a moving mesh) leaves no `processor*/constant/polyMesh`, and a solver starting
