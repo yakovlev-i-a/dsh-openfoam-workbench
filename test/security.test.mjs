@@ -104,6 +104,19 @@ test('the whitelist rejects metacharacters and hands argv to the runner', () => 
   const envEq = commandAllowed('mpirun -x=OMP_NUM_THREADS -np 2 foamRun -parallel')
   assert.equal(envEq.ok, true, envEq.reason)
   assert.equal(envEq.app, 'foamRun')
+  // `mpirun -x` reaches the solver as an environment variable: it must pass the
+  // same gate as the tool's `env` argument, not a looser one in argv.
+  for (const cmd of [
+    'mpirun -x LD_PRELOAD=/tmp/x.so -np 4 foamRun -parallel',
+    'mpirun -x PATH=/tmp -np 4 foamRun -parallel',
+    'mpirun --env=BASH_ENV=/tmp/x -np 4 foamRun -parallel',
+    'mpirun -x AMR_PROTECT_SEAM=1 -np 4 foamRun -parallel',
+  ]) {
+    assert.equal(commandAllowed(cmd, [], []).ok, false, cmd)
+  }
+  const allowedSwitch = commandAllowed('mpirun -x AMR_PROTECT_SEAM=1 -np 4 foamRun -parallel', [], ['AMR_'])
+  assert.equal(allowedSwitch.ok, true, allowedSwitch.reason)
+  assert.equal(allowedSwitch.app, 'foamRun')
 })
 
 test('the shared tokenizer is quote-aware and refuses an unterminated quote', () => {

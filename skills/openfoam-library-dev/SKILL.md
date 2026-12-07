@@ -63,6 +63,24 @@ openfoam_solver_build(modulePath: "<repo>", libbin: "<case>/lib", jobs: 4)
   loaded. A pass is not a proof the model is correct — it is a proof the loader
   will not fail before your code runs.
 
+## Step 3b — when the library is a port, diff it by function
+
+If the code was copied from a native class (or from another version of OpenFOAM),
+a whole-file diff drowns the answer in comment and include noise. Compare the two
+files by function instead:
+
+```
+openfoam_source_diff(a: "myLib/myClass.C", aRoot: "workspace",
+                     b: "src/…/myClass.C", bRoot: "install")
+```
+
+The answer lists identical functions, differing ones with the changed-line count
+and the first difference, signature-only changes, and functions present on one
+side only. Comments, blank lines and `lnInclude` includes are ignored, and a
+renamed class (`hexRef3D` vs `hexRef8`) still pairs its methods by name and
+arity. `b` may be omitted when the install tree has exactly one file with the
+same basename.
+
 ## Step 4 — use it from a case
 
 1. `libs ("libmyTransport.so")` in `system/controlDict` (this is a `critical`

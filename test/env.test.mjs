@@ -1,6 +1,7 @@
-// The environment a tool call may add: only library locations, and only in the
-// shape the launcher can prepend to LD_LIBRARY_PATH. Everything else is refused,
-// because LD_PRELOAD/PATH would let a call choose the code that runs.
+// The environment a tool call may add: LD_LIBRARY_PATH in the shape the launcher
+// can prepend, plus names matched by a safe prefix (FOAM_*, OMP_*, MPI_*, ...) or
+// by cfg.envAllow. Loader and shell hooks (LD_PRELOAD, PATH, BASH_ENV) are refused
+// even when an allowlist pattern would match them.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -28,6 +29,33 @@ test('libPaths and env merge in the caller order, deduped', () => {
   assert.equal(e.ok, true)
   assert.equal(e.extraLibPath, '/tmp/libs:/opt/x:/a')
   assert.deepEqual(e.libPaths, ['/tmp/libs', '/opt/x', '/a'])
+})
+
+test('switch variables pass through the built-in safe prefixes', () => {
+  const e = foamEnv({ env: { OMP_NUM_THREADS: '4', FOAM_SIGFPE: 'false', MPI_BUFFER_SIZE: '20000000' } })
+  assert.equal(e.ok, true)
+  assert.deepEqual(e.vars, { OMP_NUM_THREADS: '4', FOAM_SIGFPE: 'false', MPI_BUFFER_SIZE: '20000000' })
+  assert.equal(foamEnv({ env: { AMR_PROTECT_SEAM: '1' } }).ok, false, 'a case-specific name needs envAllow')
+  assert.match(foamEnv({ env: { AMR_PROTECT_SEAM: '1' } }).hint, /envAllow/)
+})
+
+test('envAllow extends the allowlist by exact name, prefix or regex', () => {
+  const prefix = foamEnv({ env: { AMR_PROTECT_SEAM: '1', AMR_MIRROR: 'z' }, envAllow: ['AMR_'] })
+  assert.equal(prefix.ok, true)
+  assert.equal(prefix.vars.AMR_PROTECT_SEAM, '1')
+  assert.equal(prefix.vars.AMR_MIRROR, 'z')
+  assert.equal(foamEnv({ env: { MY_SWITCH: 'x' }, envAllow: ['MY_*'] }).ok, true)
+  assert.equal(foamEnv({ env: { MY_SWITCH: 'x' }, envAllow: ['MY_SWITCH'] }).ok, true)
+  assert.equal(foamEnv({ env: { MY_SWITCH: 'x' }, envAllow: ['/^MY_/'] }).ok, true)
+  assert.equal(foamEnv({ env: { OTHER: 'x' }, envAllow: ['MY_'] }).ok, false)
+  // A value is data, never shell text; it must stay one line.
+  assert.equal(foamEnv({ env: { AMR_X: 'a\nb' }, envAllow: ['AMR_'] }).ok, false)
+})
+
+test('an allowlist pattern cannot open a loader or shell hook', () => {
+  for (const key of ['LD_PRELOAD', 'PATH', 'BASH_ENV', 'LD_AUDIT', 'BASH_FUNC_x']) {
+    assert.equal(foamEnv({ env: { [key]: '/tmp' }, envAllow: ['/.*/'] }).ok, false, key + ' must stay refused')
+  }
 })
 
 test('FOAM_USER_LIBBIN is a build-only key', () => {

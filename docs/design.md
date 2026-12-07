@@ -248,7 +248,7 @@ Progress is judged by removals and by reproductions, not by tool count.
 ```text
 lib/index.js        entry: mounts core + skills + tool groups, adopts live runs
 lib/core.js         always-on prompt section, re-read from CORE.md
-lib/runtime.js      process/paths/runs helpers + the LD_LIBRARY_PATH gate
+lib/runtime.js      process/paths/runs helpers + the environment (libPaths/env) gate
 lib/discover.js     finds OpenFOAM/ParaView installs and probes capabilities
 lib/versions.js     capability layer: feature detection, not version tables
 lib/registry.js     registration choke point: render, schema, telemetry, safety
@@ -258,6 +258,8 @@ lib/routing-guard.js  reads Bash calls that bypass the plugin's own tools
 lib/escalations.js  short-lived audited exceptions to that policy
 lib/of-engine.js    dict parser + 51 silent-failure rules, one fixture per rule
 lib/of-case.js      multi-region model: regions, dict paths, whitelist, progress
+lib/callgraph.js    static call graph over .C/.H: callers, calls, cycles, overloads
+lib/dictblock.js    whole-block dictionary edits (functions, topoChanger)
 lib/flowcheck.js    boundary flux read from the written phi files (flux check, empty axis)
 lib/fields.js       field min/max read from the written field files (no utility)
 lib/profile.js      a field binned along one axis (did the front move?)

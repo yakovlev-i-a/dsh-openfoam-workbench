@@ -135,6 +135,13 @@ Three independent proofs, cheapest first:
 - `writeInterval` now writes a mesh that can be several times larger — check the
   disk before a long run.
 
+- A parallel AMR run's mesh lives in `processor*/<time>/polyMesh`, not in
+  `processor*/constant/polyMesh`: copying `processorN/<t>/*` into `processorN/0/*`
+  leaves no `polyMesh` and the restart stops with `Cannot find file "points"`.
+  Reconstruct instead — `openfoam_reconstruct(time: "0.05", toConstant: true)`
+  (`reconstructPar -time 0.05`; org 14 has no `reconstructParMesh` binary) — and
+  keep `cellLevel`/`pointLevel`, which are written in `<t>/` beside the fields.
+
 ## Pitfalls
 
 - A refiner with a `correctFluxes` pair whose method is not `none`/`NaN` (org)

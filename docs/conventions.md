@@ -123,9 +123,13 @@ Three tools close that gap:
 - **`libPaths`** (`run`, `run_solver_async`, `field_stats`, `solver_build`) —
   directories prepended to `LD_LIBRARY_PATH`, e.g.
   `libPaths: ["/home/me/OpenFOAM/-14/platforms/linux64GccDPInt32Opt/lib"]`.
-- **`env`** — the same explicitly: `{LD_LIBRARY_PATH: "…:…"}`. Only library
-  locations are accepted; `LD_PRELOAD`, `LD_AUDIT` and `PATH` are refused, because
-  they would let a call choose the code that runs.
+- **`env`** — the same explicitly: `{LD_LIBRARY_PATH: "…:…"}`, plus any name matched by
+  the built-in safe prefixes (`FOAM_*`, `OMP_*`, `MPI_*`, `HYDRA_*`, `SLURM_*`, …) or by
+  the `envAllow` setting (exact name, `PREFIX_`/`PREFIX*`, or `/regex/`), so a case can
+  pass its own switches (`AMR_PROTECT_SEAM=1`) without a shell wrapper. The values are
+  exported as data, and `LD_PRELOAD`, `LD_AUDIT`, `PATH`, `BASH_ENV` and the other loader
+  and shell hooks are refused even when `envAllow` would match them, because they would
+  let a call choose the code that runs.
 - **`solver_build(libbin=…)`** — install a library where the run can reach it
   (overrides `FOAM_USER_LIBBIN` for `wmake`). Without it the build reports the
   resolved target and refuses up front when that directory is not writable.
@@ -299,8 +303,8 @@ Two more facts a check cannot decide, so they live here:
 
 ## Reading your own sources
 
-`openfoam_read_source`, `openfoam_source_search` and `openfoam_find_source` default
-to the OpenFOAM installation. A library or solver you are developing lives in your
+`openfoam_read_source`, `openfoam_source_search`, `openfoam_find_source`,
+`openfoam_source_diff` and `openfoam_call_graph` default to the OpenFOAM installation. A library or solver you are developing lives in your
 workspace, and those tools reach it with `root: "workspace"` (the configured
 `caseRoots`) — or with `root: "<path>"` when the path lies inside a configured root.
 Anything else is refused, because a read tool that accepts any absolute path is an

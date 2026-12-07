@@ -1,13 +1,13 @@
 # OpenFOAM Workbench (dsh-openfoam-workbench)
 
-A native **DeepSeek Harness** plugin for OpenFOAM: 60 tools and 18 on-demand
+A native **DeepSeek Harness** plugin for OpenFOAM: 63 tools and 18 on-demand
 skills for case setup, inspection, meshing, solver development, multi-region CHT
 runs, durable background jobs, off-screen renders, paper reproduction and an
 experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.65 · 60 tools · 18 skills** · validated on **OpenFOAM 14**
+**v0.9.66 · 63 tools · 18 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -137,8 +137,9 @@ defaultDistribution: org
   writing closes its job with a diagnosis after `closeStalledAfterMinutes`), progress, ETA and
   the final verdict (`solve_verify`), meshing (STL → blockMesh/snappy → checkMesh), renders (inline
   PNG, multi-region), verification (`solve_verify`, `mesh_verify`), case editing
-  (`dict_set` — which also reports a stale note beside the value and takes
-  `comment: keep|drop|append` — and `clean`), `0/` fields for a new mesh (`fields_from_template`) and
+  (`dict_set` — entries or whole blocks (`block`+`blockText`, `removeBlock`), which
+  also reports a stale note beside the value and takes `comment: keep|drop|append`
+  — and `clean`), `0/` fields for a new mesh (`fields_from_template`) and
   zone values (`set_fields`), patch type retyping on a mesh that arrived with every
   patch typed `patch` (`patch_set_type`), a ParaView export that says which file is
   which time (`vtk`), doctor checks (including "the inlet

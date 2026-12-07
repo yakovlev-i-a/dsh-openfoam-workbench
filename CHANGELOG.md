@@ -1,4 +1,111 @@
-## Unreleased
+## v0.9.66
+
+### Back from processor*/ — one tool, org-aware
+
+A restart from a refined parallel mesh used to be a manual copy of
+`processorN/0.05/*` into `processorN/0/*`, which drops `polyMesh` and stops with
+`Cannot find file "points" in directory "polyMesh"`. `openfoam_reconstruct` is
+the missing step:
+
+- `time: "latest"` or `"0.05"` maps to `-latestTime` / `-time`, `fields: false`
+  to `-noFields`; it reports the reconstructed times, the cell count, the
+  `checkMesh` verdict and whether `cellLevel`/`pointLevel` came with the fields;
+- `toConstant: true` copies `<time>/polyMesh` into `constant/polyMesh` (the old
+  one is kept as `polyMesh.bak`) — the re-decompose/restart recipe after AMR;
+- **org-14 has no `reconstructParMesh`** binary: `reconstructPar` reconstructs the
+  mesh and the fields together (`readUpdateReconstruct` → `writeComplete`), so
+  the tool drives it for both; the whitelist entry stays for com builds;
+- `openfoam_run` gained `time` for `decomposePar` only (`-latestTime`/`-time`)
+  and reports the resulting `processorDirs`/times; any other app is refused and
+  pointed at `openfoam_reconstruct`.
+
+Tests 489 → 494 (`test/reconstruct.test.mjs` is new).
+
+### Who calls this, and what it reaches
+
+"The AMR seam only freezes when `syncParallel` is false — does `reorderCoupledFaces`
+still reach `processorPolyPatch::order`?" was answered by reading files and drawing
+the tree by hand. `openfoam_call_graph` answers it from the sources:
+
+- direction `callers` (who calls it), `calls` (what it calls, depth 1–3) or `both`;
+- scans `src` of the install by default, or any path in the install or your workspace,
+  so the same query runs against a re-implementation;
+- calls written with the parenthesis on the next line (`coupledPolyPatch::order` then
+  `(`) are found too;
+- cycles and overload sets are marked (`cycle`, `overloaded`/`omittedSites`) instead
+  of being expanded into noise; names it cannot resolve are listed as `unresolved`
+  rather than dropped;
+- a symbol that is not defined returns suggestions by name fragment, not an empty answer.
+
+It is lexical, not a compiler: a member access `owner()` may resolve to an unrelated
+`owner()` of another class — `via` gives the call line, so the claim stays checkable.
+
+### Blocks are editable, not just keys
+
+`functions { … }` in controlDict and `topoChanger { … }` in dynamicMeshDict are
+blocks, and the entry editor rightly refused them — every session that needed one
+fell back to write/python. `openfoam_dict_set` now takes the block too:
+
+- `block` + `blockText` creates or replaces a sub-dictionary by dotted path
+  (`functions/forces`, `topoChanger/mover`); a missing ancestor chain is created;
+- `removeBlock: true` deletes it and leaves a valid empty parent;
+- the body is re-indented, `${VAR}` is left untouched, and unbalanced braces or
+  an unterminated string are refused before anything is written;
+- impact and approval stay per block: `functions/*` is critical and needs the
+  approval service, a live run still asks again, a preview shows the action
+  (`created`/`replaced`/`removed`) and the line;
+- undo restores the whole previous file from the journal snapshot, and
+  `dict_set(edits: [...])` accepts block edits in the same batch;
+- a failed path lists the blocks that do exist.
+
+### Diff by function, not by file
+
+Porting a class between OpenFOAM versions was answered with a hand-written parser:
+strip comments, match definitions, count lines, and hope the fragments cut out of
+the two files line up. One "differing" block turned out to be a cut artifact and
+produced a wrong conclusion. `openfoam_source_diff` is that comparison as a tool:
+
+- two files, each resolved in `install` or `workspace` (install-to-workspace is the
+  usual case), compared **by function**: identical, differing (number of changed
+  lines plus the first difference), signature-only, or present on one side only;
+- comments, blank lines and `lnInclude` includes never count as a difference;
+- a renamed class (`hexRef3D` vs `hexRef8`) still pairs its methods by name and
+  arity, and reports the rename; overloads are paired by arity;
+- `b` may be omitted when the install tree holds exactly one file with the same
+  basename — the common "my port against the reference" call;
+- non-function content (constants, includes) is reported at file level, and a file
+  with no parsed definitions falls back to the whole-file verdict instead of
+  answering "identical".
+
+### Switches in `env`, a wall for a run, and a crop that fits a flat mesh
+
+A session that built an AMR library could not pass its own switches (`AMR_*`) to a run;
+every measurement that needed them went through bash and left the registry, the verdict
+and the ETA behind. The same session found a 2D case refusing a crop box written as a
+plane. Three changes, one per workaround:
+
+- `env` on `openfoam_run`, `openfoam_run_solver_async` and `openfoam_solver_build` accepts
+  any name matched by the built-in safe prefixes (`FOAM_*`, `OMP_*`, `MPI_*`, …) or by the
+  new `envAllow` setting (exact name, `PREFIX_`/`PREFIX*`, or `/regex/`). The accepted
+  names travel as NAME/VALUE argv pairs and are exported as data — never `eval` — while
+  `LD_PRELOAD`, `LD_AUDIT`, `PATH`, `BASH_ENV` and the other loader/shell hooks stay
+  refused whatever `envAllow` says. The refusal names `envAllow`, so a switch is no longer
+  a reason to leave the tool. `mpirun -x NAME=VALUE` in a command string reaches the solver
+  the same way, so it passes the same gate — a hook is refused in argv too, and a switch
+  accepted through `envAllow` is accepted there.
+- `wallLimit_s` stops a run that overruns its budget: it ends `stopped` with
+  `stoppedBy: "wall-limit"`, the snapshot and reply keep `wallLimitS` and `wallDeadline`,
+  and the log stays intact for `openfoam_solve_verify`. The timer is stored with the run,
+  so a restart still enforces it.
+- `openfoam_render` bounds: equal limits are accepted, a box is clipped to the mesh, and on
+  a flat (2D) mesh an axis written as a plane (`z=[0,0]`) shows the whole thickness instead
+  of selecting nothing. A box that still misses the cell-centre plane names the mesh
+  bounds, the axis and the requested interval instead of only "no cell". Cell selection is
+  vectorised (`vtkCellCenters` + numpy), so the 400k-cell cap and the per-cell Python loop
+  are gone; `vtkExtractCells` is imported from `vtkFiltersCore` or, on builds that keep it
+  there, `vtkFiltersExtraction` — the hard import from the first module broke every crop.
+- `openfoam_solver_build` now returns `buildCommand`, the exact `wmake` argv, so the
+  `-jN` before `libso` order is readable without a shell.
 
 ### A window on a seam, a field the reader does not list, and the last time by default
 

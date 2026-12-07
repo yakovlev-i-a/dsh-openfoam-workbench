@@ -19,9 +19,14 @@ tools to inspect, set up, run and verify cases.
   -> openfoam_source_search, openfoam_read_source, openfoam_find_source.
   never `grep -r $FOAM_SRC` or `find` the install by hand. Your own library or
   solver sources: the same tools with `root: "workspace"`.
+- "our port differs from the reference where" / two implementations of one class
+  -> openfoam_source_diff (by function, comments ignored) instead of a whole-file
+  diff or a hand-written parser.
 - "what does the case say" / "which scheme/BC/value" -> openfoam_read_dict
   (multi-region: `fluid/fvSchemes` or `region="fluid"`); change a live control ->
-  openfoam_dict_set; clean a case -> openfoam_clean (dry run first).
+  openfoam_dict_set (an entry, or a whole block with `block`+`blockText`,
+  `removeBlock` for a `functions`/`topoChanger` entry); clean a case ->
+  openfoam_clean (dry run first).
 - find a case/template -> openfoam_find_tutorial + openfoam_clone_tutorial;
   build one from scratch (incompressible laminar) -> openfoam_case_scaffold;
   which case is this -> openfoam_inspect_case (facts: true).
@@ -38,9 +43,13 @@ tools to inspect, set up, run and verify cases.
   `mpirun -np N foamMultiRun`, a harness job whose End wakes you); progress/ETA/verdict -> openfoam_solve_verify;
   wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
   openfoam_lts_report; STL -> openfoam_stl_generate; every patch typed `patch`
-  -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk.
+  -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk;
+  back from processor*/ -> openfoam_reconstruct (org reconstructPar rebuilds mesh+fields;
+  `time` on openfoam_run is decomposePar-only).
 - a value over many written times -> let the reader do it: pvpython on the decomposed
   case (`CaseType='Decomposed Case'`), not foamToVTK and not one tool call per time.
+  For pictures the render tool unsets DISPLAY and tries every discovered pvpython; a
+  GLX-only system ParaView (5.x) aborting headless is skipped for a 6.x EGL build.
 - a long run -> openfoam_run_solver_async, then wait with openfoam_run_watch or end
   the turn: the harness job's End wakes you. Never poll a run on a timer.
 
