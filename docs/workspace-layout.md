@@ -12,6 +12,22 @@ filled somebody else's. That is the problem this file and the two
 `openfoam_workspace_*` tools exist to remove: the layout is created once, written
 into `WORKSPACE.md`, and then *read* by later sessions instead of re-decided.
 
+## `cases/` is one level, and a study is a line in the journal
+
+`cases/<name>` is always a case. A second level looks harmless — one paper, ten runs,
+one folder — and it costs three things: the journal loses the parent (`## gas_m15`
+instead of `## zhang2014/gas_m15`, which is exactly what happened), the rule "one
+directory in `cases/` is one case" stops being true and every tool has to know a
+depth, and a bundle whose top level holds `fluid/` looks like a multi-region case
+missing its `system/`.
+
+Grouping is what the journal is for: `- series: zhang2014` in each variant's identity
+block groups ten flat cases into one study, and can be filtered, compared and renamed
+without touching a path. A bundle that must stay byte-identical to its source (a
+paper's supplementary set) belongs in `refs/<study>/`, read-only material to clone
+individual runs from. `openfoam_workspace_audit` reports a directory of cases inside
+`cases/` as `cases-nested-series`, with the flattening it expects.
+
 ## The two journals, and why they are checked
 
 `cases/JOURNAL.md` answers "what is this variant and why does it exist"; a directory
@@ -179,9 +195,14 @@ openfoam_workspace_audit()
 | `case-outside-cases` | warn | an OpenFOAM case in a top-level folder other than `cases/` |
 | `unknown-top-level` | info | a file or folder that is not part of the skeleton |
 | `mother-case-not-a-case` | info | `mother-case/` exists but holds no case yet |
-| `cases-entry-not-a-case` | info | a directory in `cases/` without `system/controlDict` |
-| `no-journal` | info | `cases/` exists but `cases/JOURNAL.md` does not: nothing records what each variant is |
-| `case-not-journaled` | info | a case in `cases/` with no section in `cases/JOURNAL.md` |
+| `cases-entry-not-a-case` | info | a stray directory in `cases/` without `system/controlDict` (a nested bundle is `cases-nested-series`, not this) |
+| `cases-nested-series` | warn | a directory inside `cases/` that holds cases: `cases/` is one level, grouping belongs in the journal (`series:`) |
+| `no-journal` | warn | `cases/` exists but `cases/JOURNAL.md` does not: nothing records what each variant is |
+| `case-not-journaled` | warn | a case in `cases/` with no section in `cases/JOURNAL.md` |
+| `case-journal-stale` | warn | a section whose directory is gone: the journal describes a case that no longer exists |
+| `case-journal-no-purpose` | warn | a section whose `purpose:` is empty or a placeholder |
+| `figure-not-recorded` | warn | a file in `postprocessing/` that no `### <name>` entry owns |
+| `figure-missing-file` | warn | an entry that owns a file the disk does not have |
 
 `downloads/` (the paper fetcher), `.git`, `.gitignore`, `.openfoam-runs` and
 `README.md` are tolerated by name; anything else has to earn its place in

@@ -1,5 +1,23 @@
 ## Unreleased
 
+### `cases/` stays one level; a study is a line in the journal
+
+Two rules of this plugin disagreed about nesting. `cases-entry-not-a-case` called any
+directory in `cases/` that is not a case "remove it", while the journal audit walked the
+same tree recursively and found sixteen cases, eight of them inside `cases/zhang2014/`.
+A paper's bundle is a real thing and needs a place, so the place is now named.
+
+- `cases/` is one level: `cases/<name>` is always a case. A study groups its runs with
+  `- series: <study>` in each variant's identity block, which the journal already
+  indexes, filters and can rename without touching a path. A bundle that must stay
+  byte-identical to its source belongs in `refs/<study>/`.
+- `openfoam_case_record` takes `series`, and the identity block writes and reads it.
+- New audit rule `cases-nested-series` (warn) names how many runs sit inside the
+  directory and the flattening it expects; `cases-entry-not-a-case` no longer fires for
+  the same tree, so one problem is reported once.
+- `docs/workspace-layout.md` states the rule and the findings table is up to date (the
+  journal rules were listed as `info` after they became `warn`).
+
 ### A journal nobody reads is not a journal
 
 A workspace held sixteen runs and a section in `cases/JOURNAL.md`; `postprocessing/`

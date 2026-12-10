@@ -68,8 +68,10 @@ the profile's `caseRoots[0]` (`caseRoots` only resolves relative paths when DSH 
 no directory; if they differ, `pwd` wins and every relative path follows it). On a fresh
 or ambiguous workspace call `openfoam_workspace_init` first: it writes the fixed
 layout and records the task mode, so the next session reads it instead of inventing
-one. Everything runnable lives in `cases/` (a variant is a `case_clone` plus one
-override); only `wmake` targets live in `src/`; a case-local model is
+one. Everything runnable lives in `cases/` — one level, `cases/<name>` is always a case
+(a variant is a `case_clone` plus one override); a study groups its variants with
+`series:` in the journal, not with a second directory, and a bundle kept verbatim goes
+to `refs/`. Only `wmake` targets live in `src/`; a case-local model is
 `cases/<case>/customModels/`. Every variant records itself in `cases/JOURNAL.md`:
 the creating tool writes what the case is for (`note`), and each applied
 `dict_set` writes what it changed, and a picture kept in `postprocessing/` records the

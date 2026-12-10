@@ -23,7 +23,7 @@
     {
       "name": "openfoam_case_record",
       "description": "1fd50094d758d0c5",
-      "parameters": "b827bed746b44133"
+      "parameters": "9a6f95233a928b85"
     },
     {
       "name": "openfoam_case_scaffold",
@@ -340,7 +340,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "c7703c2dce6de97b"
+    "text": "f930cb26b73a268d"
   },
   "skills": [
     {
