@@ -227,8 +227,8 @@
     },
     {
       "name": "openfoam_render",
-      "description": "0f0ae496c6f08c84",
-      "parameters": "0843e4eb53776d8b"
+      "description": "36673ba820bb53dd",
+      "parameters": "941d075a3c299969"
     },
     {
       "name": "openfoam_residual_series",
@@ -340,7 +340,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "f930cb26b73a268d"
+    "text": "7f127020b69a6958"
   },
   "skills": [
     {

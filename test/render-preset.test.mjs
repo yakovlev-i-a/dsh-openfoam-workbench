@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { aspectHint, cropBox, renderPreset } from '../lib/presentation.js'
+import { aspectHint, cropBox, renderPreset, slicePlane } from '../lib/presentation.js'
 
 const HEADER = `FoamFile
 {
@@ -93,4 +93,20 @@ test('the aspect hint names bounds, and stays quiet when the frame is fine', () 
   assert.equal(aspectHint(flat, [0, 0.033, 0, 0.0028, 0.0345, 0.0002], 1), null)
   assert.equal(aspectHint({ min: [0, 0, 0], max: [1, 1, 0.5] }, null, 1), null)
   assert.equal(aspectHint(null, null, 1), null)
+})
+
+test('slice: an axis, an optional coordinate, and the view that makes it readable', () => {
+  assert.deepEqual(slicePlane('y'), {
+    axis: 'y', at: null, text: 'y', preset: 'xz', note: 'a slice through the middle of the mesh (axis y)',
+  })
+  assert.deepEqual(slicePlane('X:0.25'), { axis: 'x', at: 0.25, text: 'x:0.25', preset: 'yz', note: 'a slice at x = 0.25 m' })
+  assert.equal(slicePlane({ axis: 'z', at: 0.15 }).text, 'z:0.15')
+  assert.equal(slicePlane({ axis: 'z', at: 0.15 }).preset, 'xy')
+  // The view follows the plane: a y-slice is looked at along y.
+  assert.equal(slicePlane('x').preset, 'yz')
+  assert.equal(slicePlane(null).text, 'none', 'no slice must not become a slice through the mesh')
+  assert.match(slicePlane('q').error, /unknown slice axis: q/)
+  assert.match(slicePlane('y:abc').error, /unknown slice axis/)
+  assert.match(slicePlane(42).error, /slice must be an axis name/)
+  assert.match(slicePlane({ axis: 'y', at: 'x' }).error, /must be a number in metres/)
 })

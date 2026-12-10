@@ -457,13 +457,15 @@ Two failures look identical in a log — the last residual, then nothing:
 
 MPI flags are parsed, not refused: `mpirun -np 4 --bind-to none --map-by node foamRun -parallel` and `-mca btl tcp` reach the whitelist with `foamRun` as the application. `-x` and `--env` still pass the same allowlist as `env`, because they set the same variables.
 
-## Two reasons a render shows the wrong thing
+## Three reasons a render shows the wrong thing
 
 **A window on a seam cannot be made with `zoom`.** The camera is fitted to the whole domain, so a 1.5 mm window inside a 58 mm plate is a few pixels, and `zoom` magnifies the fit rather than the window — past ~8 it clips the geometry and the picture fills with cut faces. Pass `bounds: [[x0,y0,z0],[x1,y1,z1]]`: the cells whose centre is inside the box are kept (a real subset, not a camera trick), the camera is fitted to what is left, and the reply reports `crop.cells`. The hint that says so appears by itself when the domain's aspect ratio is above 5 and no crop was asked for.
 
 **A field written later is not a field of the case.** `OpenFOAMReader` lists the arrays of the time it opened, so `cellLevelField`, which the refiner writes from the first refinement onwards, is absent at `t=0` and the render used to answer "field not available" while `0.05/cellLevelField` sat on disk. The renderer now reads that file itself when the reader's list lacks the name (scalar fields; the reply says `injected: true`), and it renders the **last** written time by default rather than the first — a transient case at `t=0` is uniform initial data.
 
 `openfoam_vtk` is still the right tool when the files themselves are needed (an external program, an archive); the renderer is for looking.
+
+**A surface hides everything behind it.** A hot sphere inside a 2 × 0.4 × 0.4 m box renders as a uniformly cold box: the outer boundary is what the camera sees, and no camera angle, zoom or colour map reaches the interior — the report "the sphere at 350 K is not visible" is a property of looking from outside, not a bug. `slice: "y"` cuts the case with a plane (through the middle by default, `{axis: "y", at: 0.2}` for a coordinate) and colours the cut, where the disc appears at once; the reply reports `slice.cells`. Hand-written pvpython is the wrong route here for three reasons that all bit one session: a distribution ParaView 5.x crashes headless at the X11 interactor (`/opt` 6.x works), `ColorBy` differs between 5.x and 6.x, and a script written to `/tmp` by one command is gone by the next — the plugin's own pipeline is the one that survives.
 
 ## A long run needs a watchdog, not hope
 

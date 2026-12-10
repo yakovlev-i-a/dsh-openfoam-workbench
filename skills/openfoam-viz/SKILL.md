@@ -47,6 +47,21 @@ between a picture and a line:
   region is drawn; a solid and a fluid at different scales need separate
   renders, not one frame.
 
+## A surface hides what is inside: slice, do not tilt
+
+A hot body inside a box renders as a uniformly cold box, and no camera angle, zoom
+or colour map reaches it — the outer boundary is all the camera sees. `slice: "y"`
+cuts the case with a plane through the middle (`{axis: "y", at: 0.2}` for a
+coordinate, `"y:0.2"` also works) and colours the cut, so the body appears at once;
+the reply reports `slice.cells` and the view follows the plane. For a channel a
+slice across the flow is the readable picture; a lengthwise slice shows the growth
+of the boundary layer.
+
+Do **not** hand-write pvpython for this. Three traps bit one session: a distribution
+ParaView 5.x crashes headless at the X11 render window (`/opt` 6.x works), `ColorBy`
+changed between 5.x and 6.x, and a script written to `/tmp` by one command is gone
+by the next. `openfoam_render` already picks a working backend and reports which.
+
 ## Styling (publication quality)
 - horizontal colorbar: `position_y ≈ 0.05`, `height ≈ 0.04`, `width ≈ 0.5` — never vertical/default.
 - fonts: title ≥ 16, labels/ticks ≥ 14.

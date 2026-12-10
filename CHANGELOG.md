@@ -1,5 +1,21 @@
 ## Unreleased
 
+### A slice, because a surface hides what is inside
+
+A 2 × 0.4 × 0.4 m box with a 350 K sphere inside rendered as a uniformly cold box: the
+outer boundary is all a camera sees, and no angle, zoom or colour map reaches the
+interior. Two fixes on the same report.
+
+- `openfoam_render` takes `slice: "x" | "y" | "z"` (or `{axis, at}` / `"y:0.2"` for a
+  coordinate): the case is cut with a plane, the cut is coloured by the same field, and
+  the view turns to look along the plane. The reply reports `slice.cells`, and
+  `slice-outside` / `slice-empty` say when the plane misses the mesh instead of
+  returning a blank frame. Verified on the reported case: the disc appears, 6022 cells.
+- `docs/conventions.md` and the `openfoam-viz` skill name the route: a surface hides the
+  interior, so slice instead of tilting — and do not hand-write pvpython for it (a
+  distribution ParaView 5.x crashes headless, `ColorBy` differs between 5.x and 6.x, and
+  a script in `/tmp` is gone by the next command).
+
 ### Three times of a file (documentation only)
 
 `docs/conventions.md` now states what a date can and cannot prove: `ctime` is not

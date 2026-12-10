@@ -46,7 +46,8 @@ quote the measured number — a guess is not evidence.
   new mesh, old per-cell `0/` -> openfoam_fields_from_template;
   composition / zones -> openfoam_set_fields;
   "does the case move fluid?" (deceptive clean run, 2D inlet across the empty
-  axis) -> openfoam_flow_check; pictures -> openfoam_render + read_image.
+  axis) -> openfoam_flow_check; pictures -> openfoam_render + read_image (slice to
+  see inside a body, bounds to read a seam).
 - stop a run with openfoam_solver_stop, never job_kill (it only removes the watcher; mpirun can die and leave ranks).
 - runs -> openfoam_run (short) / openfoam_run_solver_async (long, incl.
   `mpirun -np N foamMultiRun`, a harness job whose End wakes you); progress/ETA/verdict -> openfoam_solve_verify;
