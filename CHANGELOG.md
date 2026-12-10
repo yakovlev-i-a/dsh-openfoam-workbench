@@ -1,5 +1,17 @@
 ## Unreleased
 
+### `postprocessing/` is not only pictures
+
+The audit called an undescribed file a `figure`, which is wrong once the directory holds
+what a study actually leaves there: a CSV a plot script read, a `log`, a `.py`. The rule is
+renamed and the wording follows.
+
+- `figure-not-recorded` → `postprocessing-file-undescribed`, `figure-missing-file` →
+  `postprocessing-file-missing`; the message names the kinds of file an entry may own.
+- `openfoam_figure_record` says explicitly that an entry owns any file type: a PNG, a PDF,
+  a plotting script, the CSV it read, a log.
+- `figures.md` header and `docs/workspace-layout.md` follow the same wording.
+
 ### No seed directory: a reference is a role, a donor is `refs/`, a package is `dist/`
 
 `mother-case/` promised a pristine seed and, in a real workspace, sat empty for hours

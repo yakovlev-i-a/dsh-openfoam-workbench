@@ -217,8 +217,8 @@ openfoam_workspace_audit()
 | `case-not-journaled` | warn | a case in `cases/` with no section in `cases/JOURNAL.md` |
 | `case-journal-stale` | warn | a section whose directory is gone: the journal describes a case that no longer exists |
 | `case-journal-no-purpose` | warn | a section whose `purpose:` is empty or a placeholder |
-| `figure-not-recorded` | warn | a file in `postprocessing/` that no `### <name>` entry owns |
-| `figure-missing-file` | warn | an entry that owns a file the disk does not have |
+| `postprocessing-file-undescribed` | warn | a file in `postprocessing/` (a picture, a CSV, a log, a script) that no `### <name>` entry describes |
+| `postprocessing-file-missing` | warn | an entry that owns a file the disk does not have |
 
 `downloads/` (the paper fetcher), `.git`, `.gitignore`, `.openfoam-runs` and
 `README.md` are tolerated by name; anything else has to earn its place in
