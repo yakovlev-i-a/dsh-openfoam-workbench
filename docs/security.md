@@ -35,7 +35,7 @@ depth**, not as the barrier:
 - `enforceWorkspaceLayout` (`off` / `warn` / `deny`, default `warn`) rides the
   same seam for the workspace skeleton: a case-creating call (`clone_tutorial`,
   `case_clone`, `case_scaffold`) whose destination is outside `cases/`,
-  `mother-case/` or `src/` attaches a `workspaceWarning` to its result (`warn`) or
+  `src/` attaches a `workspaceWarning` to its result (`warn`) or
   is refused with a redirect (`deny`); on a workspace without a skeleton the
   message asks for `openfoam_workspace_init` first. It is a layout gate, not a
   security boundary — see `docs/workspace-layout.md`;

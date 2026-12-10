@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import workspaceTools from '../lib/tools/workspace.js'
 import { detectWorkspaceMode, evaluateWorkspaceCall } from '../lib/workspacelib.js'
+import { appendCaseEntry } from '../lib/journal.js'
 import { apply } from '../lib/index.js'
 
 const tool = (root, name) => workspaceTools({ cfg: { caseRoots: [root] } }).find((t) => t.name === name)
@@ -23,7 +24,7 @@ test('init writes the fixed skeleton, records the mode and appends one task', as
   assert.equal(first.ok, true)
   assert.equal(first.markerCreated, true)
   assert.equal(first.mode, 'calculation')
-  for (const d of ['refs', 'cases', 'mother-case', 'scripts', 'postprocessing']) {
+  for (const d of ['refs', 'cases', 'scripts', 'postprocessing', 'dist']) {
     assert.ok(existsSync(join(root, d)), d + ' must exist')
   }
   assert.equal(existsSync(join(root, 'src')), false, 'calculation mode has no src/')
@@ -136,13 +137,45 @@ test('the guard flags a case outside cases/ and allows every wing', async () => 
   const warn = evaluateWorkspaceCall({ toolName: 'openfoam_case_clone', args: { dst: 'myrun' }, cfg })
   assert.equal(warn.decision, 'warn')
   assert.match(warn.reason, /cases\//)
-  for (const dst of ['cases/myrun', 'mother-case', 'mother-case/seed']) {
+  for (const dst of ['cases/myrun', 'cases/myrun2']) {
     assert.equal(evaluateWorkspaceCall({ toolName: 'openfoam_case_clone', args: { dst }, cfg }).decision, 'allow', dst)
   }
   assert.equal(evaluateWorkspaceCall({ toolName: 'openfoam_clone_solver', args: { dest: 'src/myLib' }, cfg }).decision, 'allow')
   assert.match(evaluateWorkspaceCall({ toolName: 'openfoam_clone_solver', args: { dest: 'myLib' }, cfg }).reason, /src\//)
   assert.equal(evaluateWorkspaceCall({ toolName: 'openfoam_case_clone', args: { dst: 'myrun' }, cfg, mode: 'deny' }).decision, 'deny')
   assert.equal(evaluateWorkspaceCall({ toolName: 'openfoam_read_dict', args: {}, cfg }).decision, 'allow')
+})
+
+test('a legacy mother-case/ is reported, and dist/ is a tolerated output', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  await tool(root, 'openfoam_workspace_init').execute({ mode: 'calculation' }, {})
+  assert.equal(existsSync(join(root, 'mother-case')), false, 'the skeleton keeps no seed directory')
+  mkdirSync(join(root, 'mother-case'))
+  mkdirSync(join(root, 'dist'), { recursive: true })
+  writeFileSync(join(root, 'dist', 'pair-v1.tar.gz'), 'x')
+  const audit = await tool(root, 'openfoam_workspace_audit').execute({}, {})
+  const legacy = audit.findings.find((f) => f.rule === 'legacy-mother-case')
+  assert.ok(legacy, 'a seed directory from an older layout is reported once')
+  assert.match(legacy.fix || legacy.hint, /refs\/<study>\/seed|role: mother/)
+  assert.equal(audit.findings.some((f) => /^dist/.test(f.path || '')), false, 'dist/ is generated, not drift')
+})
+
+test('a reference that keeps changing after role: mother is reported', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  await tool(root, 'openfoam_workspace_init').execute({ mode: 'calculation' }, {})
+  mkdirSync(join(root, 'cases', 'base'), { recursive: true })
+  writeFileSync(join(root, 'cases', 'base', 'system.keep'), '')
+  mkdirSync(join(root, 'cases', 'base', 'system'), { recursive: true })
+  writeFileSync(join(root, 'cases', 'base', 'system', 'controlDict'), 'FoamFile {}\n')
+  mkdirSync(join(root, 'cases', 'base', 'constant'), { recursive: true })
+  mkdirSync(join(root, 'cases', 'base', '0'), { recursive: true })
+  await tool(root, 'openfoam_case_record').execute({ case_path: 'cases/base', role: 'mother', series: 'radiation', purpose: 'validated pair' }, {})
+  // A recorded edit is what dict_set writes: a timestamped bullet below the role line.
+  appendCaseEntry(join(root, 'cases', 'base'), ['system/fvSolution · PIMPLE/maxDeltaT: 1e-4 → 5e-5'])
+  const audit = await tool(root, 'openfoam_workspace_audit').execute({}, {})
+  const f = audit.findings.find((x) => x.rule === 'case-role-mother-modified')
+  assert.ok(f, 'a change recorded below the role line is visible')
+  assert.match(f.path, /base/)
 })
 
 test('on a bare workspace the guard asks for init, not for a wing', () => {

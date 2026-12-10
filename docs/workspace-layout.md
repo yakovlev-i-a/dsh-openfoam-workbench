@@ -72,21 +72,27 @@ and a variant is cheap — a clone plus one override, not a new skeleton.
   WORKSPACE.md               # brief, layout map and task history (the marker)
   refs/                      # papers, code fragments, upstream libraries — the user's, never written
   cases/
-    JOURNAL.md               # what each variant is, and every difference from its seed
-    base/                    # the first working case
-    rad-on/                  # a variant: clone of the seed + one dict_set override
+    JOURNAL.md               # what each case is, its role, and every change made to it
+    base/                    # the validated setup: role: mother, series: radiation
+    rad-on/                  # a variant: clone of base + one dict_set override
     test-coarse/             # a cheap test run, same shape
-  mother-case/               # canonical seed copied into cases/ for a sweep
   src/                       # only in code modes: wmake repositories (EXE / LIB)
     myModel/  Make/  *.C  *.H  smoke-tests/  validation/
   scripts/                   # shared helpers: sweep driver, pvpython, comparison
   postprocessing/
     figures.md               # one entry per figure: case, time, field, what it shows, caveat
     *.png
+  dist/                      # packages you hand over: archives built by a script, never edited
   runbook.md                 # human table: what was launched, where, parameters, outcome
 ```
 
-`src/` is created in the `solver` and `library` modes and left alone otherwise.
+`src/` is created in the `solver` and `library` modes and left alone otherwise. There is
+no seed directory: the setup a sweep starts from is a real case in `cases/` marked
+`role: mother` in the journal (see below), and a donor that must stay byte-identical to
+its source lives under `refs/<study>/seed/`, which is never written. `dist/` holds what
+leaves the workspace — a `.tar.gz` of a case pair, an exported set — and a compiled
+library does not go there: it belongs where `wmake` put it (`FOAM_USER_LIBBIN`, or the
+`libbin` a build was given), because a copy in `dist/` is a second copy that goes stale.
 `refs/` may exist before `init` runs (the user drops references there) and is never
 touched by it.
 
@@ -94,12 +100,21 @@ touched by it.
 
 The user rarely knows the final number of runs — "radiation on, radiation off,
 another kinetics, a cheap test". Each of those is a directory under `cases/`,
-produced by cloning the seed and changing one thing:
+produced by cloning the validated case and changing one thing:
 
 ```text
-openfoam_case_clone(src: "mother-case", dst: "cases/rad-on")
+openfoam_case_clone(src: "cases/base", dst: "cases/rad-on", note: "radiation on, everything else as base")
 openfoam_dict_set(casePath: "cases/rad-on", file: "constant/fvModels", ...)
 ```
+
+The first case of a series is marked in the journal when it is declared validated:
+
+```text
+openfoam_case_record(case_path: "cases/base", role: "mother", series: "radiation", purpose: "…")
+```
+
+and the audit reports a reference that keeps changing after that — a sweep is supposed to
+start from the setup that was validated, not from whatever it became.
 
 The shared `scripts/`, `postprocessing/` and `runbook.md` stay in one place, so ten
 variants do not mean ten copies of the tooling. `openfoam_clean(cases: [...])`
@@ -155,7 +170,7 @@ hold a calculation today and a custom model next week.
 
 | mode | first tool | wing populated |
 |---|---|---|
-| `calculation` | `clone_tutorial` / `case_scaffold` / `case_clone` | `cases/` (and `mother-case/` for a sweep) |
+| `calculation` | `clone_tutorial` / `case_scaffold` / `case_clone` | `cases/` |
 | `solver` | `clone_solver` (`Make/files` → `EXE`) | `src/` |
 | `library` | own repository, `solver_build libso` (`Make/files` → `LIB`) | `src/` |
 | `case-local-model` | `openfoam-code-modify` recipe | `cases/<case>/customModels/` |
@@ -194,7 +209,8 @@ openfoam_workspace_audit()
 | `case-at-root` | warn | the workspace root is itself a case; variants and tooling cannot sit beside it |
 | `case-outside-cases` | warn | an OpenFOAM case in a top-level folder other than `cases/` |
 | `unknown-top-level` | info | a file or folder that is not part of the skeleton |
-| `mother-case-not-a-case` | info | `mother-case/` exists but holds no case yet |
+| `legacy-mother-case` | info | `mother-case/` exists: the layout keeps no seed tree (a reference is a case with `role: mother`, a donor lives in `refs/<study>/seed/`) |
+| `case-role-mother-modified` | info | a case marked `role: mother` has changes recorded after the role was declared |
 | `cases-entry-not-a-case` | info | a stray directory in `cases/` without `system/controlDict` (a nested bundle is `cases-nested-series`, not this) |
 | `cases-nested-series` | warn | a directory inside `cases/` that holds cases: `cases/` is one level, grouping belongs in the journal (`series:`) |
 | `no-journal` | warn | `cases/` exists but `cases/JOURNAL.md` does not: nothing records what each variant is |
@@ -214,7 +230,7 @@ A prompt line is advice. The same `tools/pre-execute` seam that carries
 `enforceToolRouting` also carries `enforceWorkspaceLayout` (`off` / `warn` /
 `deny`, default `warn`). A case-creating call — `openfoam_clone_tutorial`,
 `openfoam_case_clone`, `openfoam_case_scaffold`, `openfoam_clone_solver` — whose
-destination is outside `cases/`, `mother-case/` or `src/` is
+destination is outside `cases/` or `src/` is
 
 - **`warn`**: allowed, with a `workspaceWarning` attached to the result, so the
   model reads the rule at the moment it matters and the transcript keeps it;

@@ -1,5 +1,26 @@
 ## Unreleased
 
+### No seed directory: a reference is a role, a donor is `refs/`, a package is `dist/`
+
+`mother-case/` promised a pristine seed and, in a real workspace, sat empty for hours
+while the actual seed was hand-copied under `deploy/` — together with a second copy of
+`src/` and of `scripts/`. A directory nothing reads is a trap, and a second copy of the
+sources goes stale silently.
+
+- The skeleton no longer creates `mother-case/`. A workspace with one is reported once as
+  `legacy-mother-case`, with the two places its content belongs.
+- The setup a sweep starts from is a case, marked `role: mother` in `cases/JOURNAL.md`
+  (`openfoam_case_record(role:)`); `variant` and `scratch` are the other two roles. A
+  change recorded below the role line means the reference has moved since it was
+  declared, and the audit says so (`case-role-mother-modified`) — exactly the "we
+  changed it until it was unrecognisable" case, now visible.
+- A donor that must stay byte-identical to its source lives under `refs/<study>/seed/`:
+  `refs/` is not a creation wing, so nothing writes into it.
+- `dist/` is added as the single output directory (packages you hand over: archives
+  built by a script) and is tolerated by the audit without being walked. A compiled
+  library does not belong there — it belongs where `wmake` put it.
+- `docs/` is tolerated by name: study notes are legitimate content of a workspace.
+
 ### A slice, because a surface hides what is inside
 
 A 2 × 0.4 × 0.4 m box with a 350 K sphere inside rendered as a uniformly cold box: the
