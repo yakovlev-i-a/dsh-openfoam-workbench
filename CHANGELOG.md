@@ -1,5 +1,14 @@
 ## Unreleased
 
+### A solver you built runs without an `extraCommands` entry
+
+`openfoam_run` refused a custom solver (`foamMultiRunLCCHT`) with "not in the command
+whitelist": the list knew `foamMultiRun` but not the user's compiled clone, so the run
+fell back to a hand-sourced bash. The run gate now trusts an EXE that
+`openfoam_solver_build` compiled this session — its name comes from `Make/files` and is
+bounded to a single identifier, so it can never be an arbitrary command — and says so in
+the refusal hint and both run-tool descriptions.
+
 ### One run history, in the journal — no separate runbook
 
 Two append-only diaries at the workspace root (`runbook.md ## Runs` and

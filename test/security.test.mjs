@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOAM_LOG_SCRIPT, FOAM_RUN_SCRIPT, runFoam, splitCommandArgs, startSolverRun } from '../lib/runtime.js'
-import { commandAllowed } from '../lib/of-case.js'
+import { builtExeNames, commandAllowed, registerBuiltExe } from '../lib/of-case.js'
 import { apply } from '../lib/index.js'
 import { forgetExperience } from '../lib/explib.js'
 
@@ -319,4 +319,16 @@ test('clean with force:true needs approval and fails closed without it', async (
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('a solver built this session is allowed by the run gate, without extraCommands', () => {
+  assert.equal(commandAllowed('foamMultiRunLCCHT').ok, false, 'unknown before it is built')
+  registerBuiltExe('foamMultiRunLCCHT')
+  assert.deepEqual(builtExeNames(), ['foamMultiRunLCCHT'])
+  assert.equal(commandAllowed('foamMultiRunLCCHT', [], [], builtExeNames()).ok, true)
+  assert.equal(commandAllowed('mpirun -np 4 foamMultiRunLCCHT -parallel', [], [], builtExeNames()).ok, true)
+  // the name is bounded to what wmake can produce: a path or a metacharacter never registers
+  registerBuiltExe('../evil')
+  registerBuiltExe('foo;bar')
+  assert.deepEqual(builtExeNames(), ['foamMultiRunLCCHT'])
 })

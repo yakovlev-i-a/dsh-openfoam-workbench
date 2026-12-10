@@ -5,7 +5,9 @@ is **not a sandbox**: a solver or `wmake` call has the same access as a shell yo
 start yourself.
 
 What it does anyway: only whitelisted applications run (`BASE_APPS` plus the
-`extraCommands` config), and a command containing shell metacharacters (`;`, `|`,
+`extraCommands` config, plus any solver `openfoam_solver_build` compiled this
+session — its EXE name is bounded by `Make/files`, so it cannot be an arbitrary
+command), and a command containing shell metacharacters (`;`, `|`,
 `$()`, backticks, newlines) is refused before anything is spawned; the shell is
 always a **static script** — bashrc, working directory, log path and command
 arrive as argv / positional parameters, never as text spliced into the script, so
