@@ -1,5 +1,13 @@
 ## Unreleased
 
+### Three times of a file (documentation only)
+
+`docs/conventions.md` now states what a date can and cannot prove: `ctime` is not
+creation, `btime` is real on ext4 here, and a comparison of dates is worthless once a
+tree was copied — measured case: `polyMesh/points` 6 ms older than the `blockMeshDict`
+that produced it. No tool was added; the questions that matter are already answered by
+`case-library-shadowed`, by `wmake`'s log, and by the journal.
+
 ### `cases/` stays one level; a study is a line in the journal
 
 Two rules of this plugin disagreed about nesting. `cases-entry-not-a-case` called any

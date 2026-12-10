@@ -416,6 +416,38 @@ the case into 30 GB.
 
 The same applies to a case switch. `env.AMR_MIRROR_SEAM` is refused by an allowlist, and the refusal now names the setting to change (Settings → Plugins → OpenFOAM Workbench → `envAllow`) instead of suggesting a rename in your source.
 
+## Three times of a file, and the one that survives a copy
+
+A file has `mtime` (content written), `ctime` (the inode changed — `chmod`, `chown`,
+`rename` and a new hard link all count) and `btime` (created). `ctime` is **not**
+creation time, whatever `ls -lc` suggests; `btime` exists only where the filesystem
+keeps it (ext4 through `statx`, xfs, btrfs — often absent on tmpfs and NFS). On this
+machine `stat -c '%w %y'` and Node's `statSync().birthtime` are both real, so a date
+question is one `stat` away: no plugin tool wraps it.
+
+A date comparison is not a verdict, because **copying destroys the order**. `cp`
+without `-p` stamps every file "now" in walk order, `git checkout` stamps the checkout,
+unpacking an archive stamps the unpack. Measured in a healthy case: `polyMesh/points`
+sat 6 ms **older** than the `system/blockMeshDict` that produced the mesh, because the
+case arrived as a copy — so "the mesh is older than its dictionary" would fire on a good
+case, and "this `.so` is older than its sources" means nothing once the build tree was
+copied.
+
+Three consequences:
+
+- the question "which copy will the loader take" is answered by `case-library-shadowed`
+  (every copy with size and mtime, plus the winner), not by comparing dates by hand;
+- the question "did my edit get into the library" is answered by `wmake`'s own
+  `Compiling …` lines, which `openfoam_solver_build` returns in its log — a date
+  heuristic would argue with `make` and lose;
+- for a case, "when was it made and why" belongs to the journal (`created:` and the
+  timestamped bullets), which records decisions; the directory's mtime records the last
+  touch, which is usually a write of one field.
+
+Where dates are genuinely useful: `stat -c '%w %y' <file>` to see what a file is, and
+`find -newermt '<date>' -name '*.C'` to see what moved since a moment — both are shell
+work, and the plugin deliberately has no tool for either.
+
 ## A run that stops without a word
 
 Two failures look identical in a log — the last residual, then nothing:
