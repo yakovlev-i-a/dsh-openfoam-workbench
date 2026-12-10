@@ -1,13 +1,13 @@
 # OpenFOAM Workbench (dsh-openfoam-workbench)
 
-A native **DeepSeek Harness** plugin for OpenFOAM: 63 tools and 18 on-demand
+A native **DeepSeek Harness** plugin for OpenFOAM: 65 tools and 18 on-demand
 skills for case setup, inspection, meshing, solver development, multi-region CHT
 runs, durable background jobs, off-screen renders, paper reproduction and an
 experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.66 · 63 tools · 18 skills** · validated on **OpenFOAM 14**
+**v0.9.67 · 65 tools · 18 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -95,7 +95,7 @@ and looks for ParaView in `/opt` and on `PATH`.
 Everything is editable from **Settings → Plugins → OpenFOAM Workbench** once DSH
 has mounted the plugin (`lib/settings-schema.js` exports a native schemastery
 `Config`: `foamRoots`, `caseRoots`, `paraviewPython`, `language`, `scaleAskAbove`,
-`logTailBytes`, `writeMode`, `enforceToolRouting`, `escalationAuthority`,
+`logTailBytes`, `writeMode`, `enforceToolRouting`, `enforceWorkspaceLayout`, `escalationAuthority`,
 `extraCommands`, …). The schema borrows the schemastery copy that ships with DSH,
 so the bundle keeps zero npm dependencies.
 
@@ -130,13 +130,14 @@ defaultDistribution: org
 
 ## What you get
 
-- **Tools** (`openfoam_*`, 60): env/version, tutorials, copy a case or a series
-  (`case_clone`), solver clone/build/smoke,
+- **Tools** (`openfoam_*`, 65): env/version, tutorials, copy a case or a series
+  (`case_clone`), the workspace skeleton that stops a session inventing its own
+  tree (`workspace_init` + `workspace_audit`), solver clone/build/smoke,
   durable async runs (`run_solver_async` → `run_list` / `solver_status` /
   `run_watch`, and a harness job whose `End` wakes the agent; a run that stops
   writing closes its job with a diagnosis after `closeStalledAfterMinutes`), progress, ETA and
   the final verdict (`solve_verify`), meshing (STL → blockMesh/snappy → checkMesh), renders (inline
-  PNG, multi-region), verification (`solve_verify`, `mesh_verify`), case editing
+  PNG, multi-region, saved frames recorded in `figures.md`), verification (`solve_verify`, `mesh_verify`), case editing
   (`dict_set` — entries or whole blocks (`block`+`blockText`, `removeBlock`), which
   also reports a stale note beside the value and takes `comment: keep|drop|append`
   — and `clean`), `0/` fields for a new mesh (`fields_from_template`) and
@@ -153,7 +154,7 @@ defaultDistribution: org
   of a PDF (`pdf_text`), papers, experience, and a usage self-audit that also
   reports the cumulative counts in the profile storage. Verdicts on huge logs read only the tail (`logTailBytes`, 4 MB
   by default) instead of the whole file.
-- **Skills** (`SKILL.md`, load on demand, 17): case-builder, cht, lts-ch,
+- **Skills** (`SKILL.md`, load on demand, 18): case-builder, cht, lts-ch,
   solver-development, library-dev (a run-time library in its own repo), code-modify,
   meshing, amr (adaptive refinement: the dictionaries, the flux table, the two
   flavours' different meaning for the same pair), radiation (which model, the

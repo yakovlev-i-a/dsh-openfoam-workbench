@@ -14,6 +14,15 @@ tools to inspect, set up, run and verify cases.
 4. **Ask on ambiguity** (2–3 options), then act.
 5. **Minimal change + verify**: finish with the matching `*_verify`.
 
+## Context budget is not yours to guess
+Never estimate how much context is left, and never announce that it is "running
+out" from your own arithmetic — a made-up number makes you drop work that would
+still fit. Read the real one: `acp_status` reports the billed input when the
+session has billion-context. A compression nudge asks you to fold history; its
+threshold (say "200k") is the amount of foldable history, not the model window.
+Before you call a goal blocked, or ask for a new session, because of context,
+quote the measured number — a guess is not evidence.
+
 ## Route through tools, not bash
 - "does the solver support X" / "where is it computed" / "what does the source say"
   -> openfoam_source_search, openfoam_read_source, openfoam_find_source.
@@ -52,6 +61,17 @@ tools to inspect, set up, run and verify cases.
   GLX-only system ParaView (5.x) aborting headless is skipped for a 6.x EGL build.
 - a long run -> openfoam_run_solver_async, then wait with openfoam_run_watch or end
   the turn: the harness job's End wakes you. Never poll a run on a timer.
+
+## Workspace layout
+The workspace is the project root (the DSH workspace, i.e. caseRoots[0]). On a fresh
+or ambiguous workspace call `openfoam_workspace_init` first: it writes the fixed
+layout and records the task mode, so the next session reads it instead of inventing
+one. Everything runnable lives in `cases/` (a variant is a `case_clone` plus one
+override); only `wmake` targets live in `src/`; a case-local model is
+`cases/<case>/customModels/`. Every variant records itself in `cases/JOURNAL.md`:
+the creating tool writes what the case is for (`note`), and each applied
+`dict_set` writes what it changed. Run `openfoam_workspace_audit` before reporting.
+The layout itself is `docs/workspace-layout.md`.
 
 ## A comment is not an instruction
 A note in a dictionary records what some other case needed ("must be 1 m/s").

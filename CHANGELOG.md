@@ -1,3 +1,98 @@
+## v0.9.67
+
+### The workspace layout is a frame, not a per-task improvisation
+
+A session starts on the directory the user set in DSH, and with no recorded layout
+every task invented its own tree: a case at the root here, a `mother-case` there,
+renders next to the dictionaries. The layout is now created once and read
+afterwards. Two tools, `docs/workspace-layout.md` and a short section in `CORE.md`:
+
+- `openfoam_workspace_init(mode, task)` materialises the skeleton — `WORKSPACE.md`,
+  `refs/`, `cases/`, `mother-case/`, `scripts/`, `postprocessing/figures.md`,
+  `runbook.md` — and adds `src/` only for the `solver`/`library` modes. Idempotent
+  and non-destructive: `refs/` is never written, an existing file is kept, and a
+  second call reports `markerCreated: false` and `dirsCreated: []`.
+- `openfoam_workspace_audit()` reports drift with a fix per finding: a case outside
+  `cases/`, a case at the workspace root, an unknown top-level folder, a missing
+  marker, a code mode without `src/`. It reads only and never moves a file.
+- The layout encodes one rule: everything runnable is a case in `cases/` (a variant
+  is `case_clone` plus one override), everything compiled with wmake is in `src/`,
+  and a case-local model is `cases/<case>/customModels/`.
+- A rendered frame becomes a recorded figure only when it is kept: `openfoam_render`
+  gained `out_path` (copy the PNG into the workspace, relative to its root) and
+  `note` (one line on what it shows). A saved frame appends one line under
+  `## Renders` in `postprocessing/figures.md` — file, case, time, field, view,
+  note — and a missing note is written as `— (no note)` instead of being dropped.
+  A frame without `out_path` still lives only in a temp directory, because a
+  production case may be read-only.
+- `runbook.md` is written by the plugin, not by the agent's memory: a run that
+  reaches a terminal state appends one line under `## Runs` (case, verdict, last
+  time, wall time, `runId`, command), keyed by the run's `startedAt` so the line
+  is deterministic and the append idempotent across snapshots and a restart. The
+  human table above it is never rewritten.
+- The layout is enforced at the seam, not only described: `enforceWorkspaceLayout`
+  (`off` / `warn` / `deny`, default `warn`) watches the case-creating tools and
+  attaches a `workspaceWarning` when a case or repository lands outside
+  `cases/`/`mother-case/`/`src/`, refusing with a redirect in `deny` and asking for
+  `openfoam_workspace_init` on a bare workspace.
+- `cases/JOURNAL.md` is the map of the variants: a case cloned six times is six
+  directories, and the journal says what each one is. `case_clone`,
+  `clone_tutorial` and `case_scaffold` take a `note` and write the creation line
+  (purpose and source); every **applied** `dict_set` appends one change line,
+  `file · entry: old → new`, because a clone changes nothing and the difference
+  from the seed is exactly the edit. A preview, a refused edit or a case outside
+  `cases/` writes nothing, and the machine undo record stays in
+  `.openfoam-changes/`: the journal is history, not a rollback. `workspace_audit`
+  reports an unjournaled case (`case-not-journaled`) and a missing file
+  (`no-journal`).
+- The mode (`calculation`, `solver`, `library`, `case-local-model`) is the agent's
+  classification of the first message and changes only which wing is populated, not
+  the folders; the mode is recorded in `WORKSPACE.md`, so the next session reads it
+  instead of deciding again.
+
+### The context budget is read, not guessed
+
+Long sessions kept announcing "context is running out" from a number the model had
+invented — one said 17k left while the proxy measured 258 903 of 1 048 576 tokens
+used, and no request ever hit the real window. `CORE.md` now forbids estimating the
+remainder: the billed input comes from `acp_status`, and the threshold in a
+compression nudge (say "200k") is the amount of foldable history, not the model
+window. Blocking a goal or asking for a new session "because the context is
+exhausted" now requires the measured number, not an estimate.
+
+Tests 497 → 521 (`test/workspace.test.mjs`, `test/runbook.test.mjs`, `test/figures.test.mjs` and `test/journal.test.mjs` are new).
+
+### The loader picks the library, not your build; and a run can die without a word
+
+A session lost hours to a library that was rebuilt correctly and never loaded, and to a
+run the kernel killed silently. Both were reported as tools that "do not work".
+
+- `case-library-shadowed`: `openfoam_check` lists every copy of a `libs (...)` entry on
+  the loader path with size and mtime, says which one a run will load, and states that
+  rebuilding another copy cannot change it.
+- Liveness reads `/proc/<pid>/stat`: `kill(pid, 0)` succeeds for a **zombie**, so an
+  OOM-killed run reported `stalled (pid alive)` long after `ps` was empty.
+- Peak RSS per rank is sampled while the run is alive (`peakRssMB`, `peakRssRanks`), and
+  `solve_verify` reports `oom` with the `dmesg` lines when a bad verdict has no error of
+  its own. An unreadable ring buffer yields nothing, never a claim.
+- `mpirun -np 4 --bind-to none --map-by node -mca btl tcp foamRun -parallel` parses: the
+  launcher's options are skipped instead of being read as the application, while `-x`
+  and `--env` still pass the variable allowlist.
+- A refused `env.X` names the setting that fixes it (`envAllow`) instead of reading as a
+  policy against the user's variable.
+- `openfoam_render` renders a **decomposed** case straight from `processor*/`
+  (`CaseType="Decomposed Case"`) instead of an empty scene that forced a reconstruction
+  for a picture.
+- `openfoam_reconstruct` reports which mesh checks failed, and for an AMR mesh says that
+  split faces fail the volume/skewness checks by construction.
+- `openfoam_usage_report` returns one table with `session` and `total` per tool: "90
+  calls, 19 tools" read as "the plugin never saw my renders" because the first list was
+  this process and the accumulated file was a second one.
+
+Not added, on purpose: `seam_report`, `amr_stats`, `run_compare`, `mesh_figure`,
+`env` — each encodes one project's acceptance test; the general parts already have a
+tool (`field_stats`, `profile`, `solve_verify`, `render`, `dict_set`).
+
 ## v0.9.66
 
 ### Back from processor*/ — one tool, org-aware

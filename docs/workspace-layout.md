@@ -1,0 +1,185 @@
+# Workspace layout
+
+The **workspace** is the one directory a session is pointed at: the project tree
+the user sets in DSH. It is `caseRoots[0]` when a profile pins one and the process
+cwd when it does not, so without a recorded layout every session sees a bare
+directory and invents its own tree. That is the problem this file and the two
+`openfoam_workspace_*` tools exist to remove: the layout is created once, written
+into `WORKSPACE.md`, and then *read* by later sessions instead of re-decided.
+
+## The rule the skeleton encodes
+
+Everything the plugin produces has one of three shapes, and the shape decides the
+folder — not the wording of the task:
+
+| shape | what it is | where it lives | how it is built |
+|---|---|---|---|
+| **runnable** | an OpenFOAM case (`0/`, `constant/`, `system/`) | `cases/<name>/` | `clone_tutorial` / `case_scaffold` / `case_clone` |
+| **compiled** | a solver or library repository (`Make/files`) | `src/<name>/` | `clone_solver` + `solver_build` (`EXE` / `libso`) |
+| **case-local** | a model used by one case (`customModels/<Class>`) | `cases/<case>/customModels/<Class>/` | `openfoam-code-modify` |
+
+A case never lives at the workspace root and never outside `cases/`: the root has
+to keep room for the shared tooling (`scripts/`, `postprocessing/`, `runbook.md`),
+and a variant is cheap — a clone plus one override, not a new skeleton.
+
+## The skeleton
+
+```text
+<workspace>/                 # the project root the user sets in DSH
+  WORKSPACE.md               # brief, layout map and task history (the marker)
+  refs/                      # papers, code fragments, upstream libraries — the user's, never written
+  cases/
+    JOURNAL.md               # what each variant is, and every difference from its seed
+    base/                    # the first working case
+    rad-on/                  # a variant: clone of the seed + one dict_set override
+    test-coarse/             # a cheap test run, same shape
+  mother-case/               # canonical seed copied into cases/ for a sweep
+  src/                       # only in code modes: wmake repositories (EXE / LIB)
+    myModel/  Make/  *.C  *.H  smoke-tests/  validation/
+  scripts/                   # shared helpers: sweep driver, pvpython, comparison
+  postprocessing/
+    figures.md               # one entry per figure: case, time, field, what it shows, caveat
+    *.png
+  runbook.md                 # human table: what was launched, where, parameters, outcome
+```
+
+`src/` is created in the `solver` and `library` modes and left alone otherwise.
+`refs/` may exist before `init` runs (the user drops references there) and is never
+touched by it.
+
+### `cases/` is where every variation goes
+
+The user rarely knows the final number of runs — "radiation on, radiation off,
+another kinetics, a cheap test". Each of those is a directory under `cases/`,
+produced by cloning the seed and changing one thing:
+
+```text
+openfoam_case_clone(src: "mother-case", dst: "cases/rad-on")
+openfoam_dict_set(casePath: "cases/rad-on", file: "constant/fvModels", ...)
+```
+
+The shared `scripts/`, `postprocessing/` and `runbook.md` stay in one place, so ten
+variants do not mean ten copies of the tooling. `openfoam_clean(cases: [...])`
+cleans the whole series in one dry run.
+
+### `cases/JOURNAL.md` is the map of the variants
+
+Ten variants are ten directories, and six months later nobody remembers why
+`rad-on-2` exists and how it differs from `rad-on`. The journal answers that with
+one section per case:
+
+- a **creation line** written by the tool that made the case — `openfoam_case_clone`,
+  `openfoam_clone_tutorial` and `openfoam_case_scaffold` take a `note` ("what this
+  case is for") and record the source they copied;
+- one **change line per applied `openfoam_dict_set`** — `file · entry: old → new` —
+  because a clone changes nothing and the difference from the seed *is* the edit.
+
+A preview, a refused edit and a case outside a workspace's `cases/` write nothing;
+the machine undo record stays in `<case>/.openfoam-changes/`. The journal is
+history, not a rollback mechanism.
+
+### `runbook.md` and `.openfoam-runs/` are different records
+
+`<case>/.openfoam-runs/` is the machine registry (`runId`, pid, log, verdict) that
+the run tools maintain. `runbook.md` is the human plan and history: which case,
+which override, which cluster, how long, how it ended. Neither replaces the other.
+
+The plugin keeps the history itself: a run that reaches a terminal state
+(`success`, `interrupted`, `stopped`, `failed`) appends one line under `## Runs`
+in the workspace `runbook.md` — case, verdict, last time, wall time, `runId`,
+command. The timestamp is the run's `startedAt`, not "now", so the line is
+deterministic and the append is idempotent across snapshots and a host restart.
+The table above the section is the plan you write by hand; the plugin never
+rewrites it.
+
+### `figures.md` is the provenance of a picture
+
+A generated figure is a claim. One row per file records the case, the written time,
+the field and what the picture does **not** support (a coarse mesh, a single time).
+Write the row when the picture is written.
+
+`openfoam_render` draws into a temporary directory and returns an inline image, so a
+frame is a kept artifact only when you keep it: pass `out_path` (relative to the
+workspace root) and the tool copies the PNG there and appends one line under
+`## Renders` in `postprocessing/figures.md` — file, case, time, field, view and your
+`note`. A frame without `out_path` leaves no file and no row; a saved frame without
+a note is recorded as `— (no note)`, so the gap stays visible.
+
+## Modes
+
+The mode is a property of the *task*, not of the workspace: the same project can
+hold a calculation today and a custom model next week.
+
+| mode | first tool | wing populated |
+|---|---|---|
+| `calculation` | `clone_tutorial` / `case_scaffold` / `case_clone` | `cases/` (and `mother-case/` for a sweep) |
+| `solver` | `clone_solver` (`Make/files` → `EXE`) | `src/` |
+| `library` | own repository, `solver_build libso` (`Make/files` → `LIB`) | `src/` |
+| `case-local-model` | `openfoam-code-modify` recipe | `cases/<case>/customModels/` |
+
+The agent classifies the first message and records the mode; it does **not** choose
+the folders. When the first message is genuinely ambiguous the agent asks with
+`ask_user_question` (2–3 options) before creating anything.
+
+Classification is grounded, not guessed: `openfoam_solver_inspect` reads `Make/files`
+and answers `kind: "library"` vs a solver; a directory with `system/controlDict` is a
+case; `detect` is reported by the tools as `detectedMode`.
+
+## The two tools
+
+```text
+openfoam_workspace_init(mode: "calculation", task: "channel Re=400")
+openfoam_workspace_audit()
+```
+
+- **`openfoam_workspace_init`** creates the skeleton, writes `WORKSPACE.md`, seeds
+  `postprocessing/figures.md` and `runbook.md`, and appends one task line. It is
+  idempotent and non-destructive: an existing file is kept, an existing `refs/` is
+  not walked into, and a second call reports `markerCreated: false` and
+  `dirsCreated: []`. Calling it with a different mode updates the `mode:` line and
+  leaves the tree alone.
+- **`openfoam_workspace_audit`** reports drift, never moves a file. Verdict
+  `ok | warn | fail`.
+
+### What audit reports
+
+| rule | severity | what it means |
+|---|---|---|
+| `no-marker` | warn | no `WORKSPACE.md`: the layout is unrecorded, a later session will invent one |
+| `no-cases` | warn | no `cases/` directory |
+| `no-src` | warn | `mode` is `solver`/`library` but `src/` is missing |
+| `case-at-root` | warn | the workspace root is itself a case; variants and tooling cannot sit beside it |
+| `case-outside-cases` | warn | an OpenFOAM case in a top-level folder other than `cases/` |
+| `unknown-top-level` | info | a file or folder that is not part of the skeleton |
+| `mother-case-not-a-case` | info | `mother-case/` exists but holds no case yet |
+| `cases-entry-not-a-case` | info | a directory in `cases/` without `system/controlDict` |
+| `no-journal` | info | `cases/` exists but `cases/JOURNAL.md` does not: nothing records what each variant is |
+| `case-not-journaled` | info | a case in `cases/` with no section in `cases/JOURNAL.md` |
+
+`downloads/` (the paper fetcher), `.git`, `.gitignore`, `.openfoam-runs` and
+`README.md` are tolerated by name; anything else has to earn its place in
+`WORKSPACE.md`.
+
+## The guard: the layout as an invariant
+
+A prompt line is advice. The same `tools/pre-execute` seam that carries
+`enforceToolRouting` also carries `enforceWorkspaceLayout` (`off` / `warn` /
+`deny`, default `warn`). A case-creating call — `openfoam_clone_tutorial`,
+`openfoam_case_clone`, `openfoam_case_scaffold`, `openfoam_clone_solver` — whose
+destination is outside `cases/`, `mother-case/` or `src/` is
+
+- **`warn`**: allowed, with a `workspaceWarning` attached to the result, so the
+  model reads the rule at the moment it matters and the transcript keeps it;
+- **`deny`**: refused, redirecting to the right wing (or to
+  `openfoam_workspace_init` when no skeleton exists).
+
+A destination outside every configured `caseRoot` is left alone: `openfoam_case_clone`
+already refuses that with its own message.
+
+## Why this is a plugin concern, not a prompt convention
+
+A prompt convention is re-read and re-interpreted by every session, which is exactly
+how the layouts diverged. The skeleton is created by a tool, recorded in a file the
+next session can read, and checked by a second tool, so the invariant survives
+context loss, a model switch and a new session. The skill catalog describes each
+*procedure*; this file describes the *place* every procedure writes into.

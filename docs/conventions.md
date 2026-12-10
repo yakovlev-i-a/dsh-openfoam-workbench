@@ -403,6 +403,21 @@ The cost of getting this wrong is asymmetric: the per-time route is not merely s
 it is the one that makes an agent write a hand-made VTK pipeline and then reconstruct
 the case into 30 GB.
 
+## A library name is resolved by the loader, not by your build
+
+`libs ("libamrTopoChanger.so")` names a file, and the file that loads is the first of that name on `LD_LIBRARY_PATH` — usually `~/OpenFOAM/<user>-<ver>/platforms/<plat>/lib` before the build tree you just compiled. Edit, rebuild, rerun, nothing changes: the run is still loading the old copy, and nothing says so. `openfoam_check` now reports `case-library-shadowed` with every copy, its size and mtime, and which one wins; the fix is one `libPaths` entry, not a rebuild.
+
+The same applies to a case switch. `env.AMR_MIRROR_SEAM` is refused by an allowlist, and the refusal now names the setting to change (Settings → Plugins → OpenFOAM Workbench → `envAllow`) instead of suggesting a rename in your source.
+
+## A run that stops without a word
+
+Two failures look identical in a log — the last residual, then nothing:
+
+- **A zombie.** `kill(pid, 0)` succeeds for a process whose parent has not reaped it, so an OOM-killed run answered "pid alive, stalled" for hours. Liveness now reads `/proc/<pid>/stat` and treats `Z` as dead.
+- **A kernel kill.** No `FOAM FATAL`, no `End`, no rank line: only `dmesg` knows. `solve_verify` reports `oom` (with the kernel lines) when the verdict is bad and OpenFOAM itself said nothing. Peak RSS per rank is sampled while the run is alive (`peakRssMB`, `peakRssRanks`) because after the kill it is gone, and that number is what says "fewer cells per rank".
+
+MPI flags are parsed, not refused: `mpirun -np 4 --bind-to none --map-by node foamRun -parallel` and `-mca btl tcp` reach the whitelist with `foamRun` as the application. `-x` and `--env` still pass the same allowlist as `env`, because they set the same variables.
+
 ## Two reasons a render shows the wrong thing
 
 **A window on a seam cannot be made with `zoom`.** The camera is fitted to the whole domain, so a 1.5 mm window inside a 58 mm plate is a few pixels, and `zoom` magnifies the fit rather than the window — past ~8 it clips the geometry and the picture fills with cut faces. Pass `bounds: [[x0,y0,z0],[x1,y1,z1]]`: the cells whose centre is inside the box are kept (a real subset, not a camera trick), the camera is fitted to what is left, and the reply reports `crop.cells`. The hint that says so appears by itself when the domain's aspect ratio is above 5 and no crop was asked for.

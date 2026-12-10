@@ -50,7 +50,7 @@ test('apply registers a pre-execute hook that honours enforceToolRouting', async
   const { apply } = await import('../lib/index.js')
   for (const [mode, expected] of [['deny', 'deny'], ['warn', 'allow'], ['off', 'allow']]) {
     const listeners = []
-    apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register() {} }, on: (e, f) => listeners.push([e, f]), get: () => undefined }, { caseRoots: [], enforceToolRouting: mode })
+    apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register() {} }, on: (e, f) => listeners.push([e, f]), get: () => undefined }, { caseRoots: [], enforceToolRouting: mode, enforceWorkspaceLayout: 'off' })
     const hook = listeners.find(([e]) => e === 'tools/pre-execute')
     if (mode === 'off') {
       assert.equal(hook, undefined, 'off installs no listener')

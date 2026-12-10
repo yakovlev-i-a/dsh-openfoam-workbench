@@ -13,6 +13,11 @@ how thermodynamic transport, mixtures and boundary conditions are extended.
 Read `openfoam-code-modify` first if the code has no `Make/` and no `Make/files`
 with `LIB = …`; that is a case-local model, and the build recipe differs.
 
+## The workspace
+On a fresh workspace call `openfoam_workspace_init(mode: "library")` first: the
+repository belongs in `src/`, its validation cases in `cases/`, and the layout is
+recorded in `WORKSPACE.md`.
+
 ## Step 1 — read your own sources with the workbench
 
 The install-scoped tools cannot reach your repository, and using `read`/`grep`
@@ -80,6 +85,16 @@ side only. Comments, blank lines and `lnInclude` includes are ignored, and a
 renamed class (`hexRef3D` vs `hexRef8`) still pairs its methods by name and
 arity. `b` may be omitted when the install tree has exactly one file with the
 same basename.
+
+## Step 3c — check which copy will load before you debug anything
+
+`libs ("libX.so")` is resolved by `LD_LIBRARY_PATH`, and `~/OpenFOAM/<user>-<ver>/platforms/<plat>/lib` usually comes before the directory you just built into. The edit → rebuild → "nothing changed" loop is almost always a second copy, not a stale build:
+
+- `openfoam_check` reports `case-library-shadowed` with every copy, its size, its mtime and which one wins;
+- a run that must use the fresh build passes `libPaths: ["<build dir>"]` — that entry goes first;
+- `openfoam_solver_build` with `libbin` writes where the loader looks, which is the cheaper fix when the library is a case dependency rather than a work in progress.
+
+Rebuilding the copy that loses the race never fixes it. Record the file you load (path + size) with the run, so the next session does not have to guess.
 
 ## Step 4 — use it from a case
 

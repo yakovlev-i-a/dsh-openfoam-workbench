@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { makeRegistry, toLosslessJson } from '../lib/registry.js'
 import { apply } from '../lib/index.js'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 function fakeCtx() {
   const tools = {}
@@ -88,7 +91,7 @@ test('wrapped execute records a failure and rethrows', async () => {
 test('every registered tool has a working output.render (incl. the image tools)', () => {
   const tools = []
   apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register: (t) => tools.push(t) } }, { caseRoots: [] })
-  assert.equal(tools.length, 63)
+  assert.equal(tools.length, 65)
   const value = { ok: true, image: { id: 'x' }, a: { image: { id: 'a' } }, b: { image: { id: 'b' } }, findings: [], runs: [], metrics: {} }
   for (const tool of tools) {
     assert.equal(typeof tool.output.render, 'function', `${tool.name}: output.render is missing`)
@@ -101,4 +104,27 @@ test('every registered tool has a working output.render (incl. the image tools)'
   assert.ok(image('openfoam_render').some((b) => b.type === 'image'), 'openfoam_render lost its image block')
   assert.ok(image('openfoam_stl_render').some((b) => b.type === 'image'), 'openfoam_stl_render lost its image block')
   assert.equal(byName('openfoam_compare_render'), undefined, 'compare_render is folded into openfoam_render')
+})
+
+test('the usage table shows this session and the accumulated total side by side', async () => {
+  // The first column used to be "this process" and the second a separate list, so
+  // a render made in an earlier session looked like a render the plugin never saw.
+  const dir = mkdtempSync(join(tmpdir(), 'ofw-usage-'))
+  const usagePath = join(dir, 'usage.json')
+  writeFileSync(usagePath, JSON.stringify({ sessions: 3, perTool: { openfoam_render: { calls: 6, failed: 1 }, openfoam_run: { calls: 2, failed: 0 } }, lastAt: null }))
+  const tools = {}
+  const registry = makeRegistry({ tools: { register: (t) => { tools[t.name] = t } } }, { usagePath })
+  registry.register({ name: 'openfoam_run', description: 'x', parameters: { type: 'object' }, execute: async () => ({ ok: true }) })
+  await tools.openfoam_run.execute({}, {})
+  const report = registry.report()
+  const render = report.tools.find((t) => t.name === 'openfoam_render')
+  const run = report.tools.find((t) => t.name === 'openfoam_run')
+  // The cumulative object is shared per process on purpose, so an earlier test may
+  // already have counts: assert the shape and the ordering, not exact totals.
+  assert.equal(render.session, 0)
+  assert.ok(render.total >= 6, `render total ${render.total}`)
+  assert.equal(run.session, 1)
+  assert.ok(run.total >= 3, `run total ${run.total}`)
+  assert.ok(run.total >= run.session)
+  assert.match(report.note, /session = calls in this DSH process/)
 })

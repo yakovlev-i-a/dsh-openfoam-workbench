@@ -18,12 +18,12 @@
     {
       "name": "openfoam_case_clone",
       "description": "9a3610d462c25fe0",
-      "parameters": "7647319e68d4a31f"
+      "parameters": "0ad09d516e9a532a"
     },
     {
       "name": "openfoam_case_scaffold",
       "description": "f282234e2d31d750",
-      "parameters": "5617d661621fe03e"
+      "parameters": "2c625c0e0387141f"
     },
     {
       "name": "openfoam_check",
@@ -43,7 +43,7 @@
     {
       "name": "openfoam_clone_tutorial",
       "description": "fa8decf48c13d2b0",
-      "parameters": "6f11f96e78e07edb"
+      "parameters": "852f363fe10f5781"
     },
     {
       "name": "openfoam_compute_first_layer",
@@ -217,8 +217,8 @@
     },
     {
       "name": "openfoam_render",
-      "description": "3942a4b6ba8b9648",
-      "parameters": "42a4c78d17d42969"
+      "description": "0f0ae496c6f08c84",
+      "parameters": "0843e4eb53776d8b"
     },
     {
       "name": "openfoam_residual_series",
@@ -314,13 +314,23 @@
       "name": "openfoam_vtk",
       "description": "2f11167cd56be2fa",
       "parameters": "98b2a57928fd4684"
+    },
+    {
+      "name": "openfoam_workspace_audit",
+      "description": "25eab76acd9464f5",
+      "parameters": "055ec92e52563601"
+    },
+    {
+      "name": "openfoam_workspace_init",
+      "description": "c9e588c5f4eeb2cd",
+      "parameters": "9bca5f2e406cfbe6"
     }
   ],
   "section": {
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "7c4130b9b9361a4d"
+    "text": "749944e826df2afe"
   },
   "skills": [
     {

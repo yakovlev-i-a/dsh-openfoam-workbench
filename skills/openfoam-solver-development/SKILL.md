@@ -33,6 +33,11 @@ solver source and build with `wmake` (EXE target).
 Never mix the two: a `.org` case with `solver incompressibleFluid` will not run on
 `.com`, and `simpleFoam` is not an executable on `.org` v10+.
 
+## The workspace
+On a fresh workspace call `openfoam_workspace_init(mode: "solver")` first: the
+repository belongs in `src/`, its validation cases in `cases/`, and the layout is
+recorded in `WORKSPACE.md`.
+
 ## Recipe
 1. `openfoam_find_source(query, kind="solver")` — find the closest native solver in the same family.
 2. `openfoam_read_source` — read the main `.C`, `createFields.H`, `Make/files`, `Make/options`.

@@ -32,6 +32,13 @@ depth**, not as the barrier:
   (`$FOAM_SRC`, `$FOAM_APP`). Those two are refused in `deny`/`strict` with no
   escalation offered: a plugin tool exists for both, and an exception would not
   make a shell-launched solver visible to the registry;
+- `enforceWorkspaceLayout` (`off` / `warn` / `deny`, default `warn`) rides the
+  same seam for the workspace skeleton: a case-creating call (`clone_tutorial`,
+  `case_clone`, `case_scaffold`) whose destination is outside `cases/`,
+  `mother-case/` or `src/` attaches a `workspaceWarning` to its result (`warn`) or
+  is refused with a redirect (`deny`); on a workspace without a skeleton the
+  message asks for `openfoam_workspace_init` first. It is a layout gate, not a
+  security boundary — see `docs/workspace-layout.md`;
 - `strict` has an audited way out: `openfoam_escalate({target, toolsTried, why})`
   grants one single-use 10-minute token for that target, only when the named plugin
   tools really were called and failed within the last 15 minutes — the call history

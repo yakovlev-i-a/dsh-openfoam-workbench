@@ -8,6 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkCase } from '../lib/of-engine.js'
 import { tmpCase } from './helpers/case-fixture.mjs'
@@ -189,6 +190,16 @@ const FIXTURES = {
   'case-library-missing': {
     files: { 'system/controlDict': control('libs ("libnotbuilt.so");\n') },
     opts: (dir) => ({ libDirs: [dir], searchDirs: [] }),
+  },
+  'case-library-shadowed': {
+    // Two copies of one library on the loader path: the first wins, and a rebuild
+    // of the other one changes nothing — the bug that cost a session hours.
+    files: {
+      'system/controlDict': control('libs ("libamrTopoChanger.so");\n'),
+      'build/libamrTopoChanger.so': 'newer build, 4095 kB worth of text here',
+      'installed/libamrTopoChanger.so': 'older build',
+    },
+    opts: (dir) => ({ libDirs: [join(dir, 'installed'), join(dir, 'build')], searchDirs: [] }),
   },
   'inlet-parallel-to-patch': {
     files: {

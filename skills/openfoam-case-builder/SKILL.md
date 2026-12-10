@@ -9,6 +9,12 @@ description: Set up and run an OpenFOAM case from a tutorial — find a matching
 - "run this case", "set up a case", "find a tutorial for X"
 - adapting an existing case (BCs, schemes, time step, solver choice)
 
+## Step 0a — the workspace
+On a fresh or ambiguous workspace call `openfoam_workspace_init(mode: "calculation")`
+first: a case belongs in `cases/`, the seed for a sweep in `mother-case/`, and the
+layout is recorded in `WORKSPACE.md` so the next session follows it instead of
+inventing one. Run `openfoam_workspace_audit` before reporting.
+
 ## Step 0 — detect the distribution
 `openfoam_version_info` / `openfoam_list_solvers` report `distribution`:
 - **OpenFOAM.org (v10+, modular):** `solver <module>;` in `system/controlDict`,

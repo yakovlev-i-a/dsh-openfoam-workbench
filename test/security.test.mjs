@@ -100,6 +100,20 @@ test('the whitelist rejects metacharacters and hands argv to the runner', () => 
   assert.equal(envFlag.ok, true, envFlag.reason)
   assert.equal(envFlag.app, 'foamRun')
   assert.deepEqual(envFlag.argv, ['mpirun', '-x', 'OMP_NUM_THREADS=4', '-np', '4', 'foamRun', '-parallel'])
+  // The options users actually pass to a real MPI launch. `--bind-to none` used to
+  // parse `none` as the application and refuse the whole command.
+  for (const cmd of [
+    'mpirun -np 4 --bind-to none foamRun -parallel',
+    'mpirun -np 4 --map-by node --use-hwthread-cpus foamRun -parallel',
+    'mpiexec -np 8 --bind-to core --report-bindings foamMultiRun -parallel',
+    'mpirun -np 2 -mca btl tcp foamRun -parallel',
+    'mpirun -np 4 --cpu-set 0-3 foamRun -parallel',
+  ]) {
+    const r = commandAllowed(cmd)
+    assert.equal(r.ok, true, `${cmd}: ${r.reason || ''}`)
+  }
+  // The forbidden-argument gate still sees through the launcher flags.
+  assert.equal(commandAllowed('mpirun -np 4 --bind-to none foamRun -case /tmp -parallel').ok, false)
   // `-x=VAR` is one token and already parses
   const envEq = commandAllowed('mpirun -x=OMP_NUM_THREADS -np 2 foamRun -parallel')
   assert.equal(envEq.ok, true, envEq.reason)

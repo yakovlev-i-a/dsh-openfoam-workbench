@@ -194,6 +194,7 @@ costs the whole body on every match, which is exactly what the catalog exists to
 | the job that streams a run | the DSH job registry (in-memory) | nothing: it is re-created by adoption |
 | usage counters | `~/.dsh/storages/openfoam-workbench/usage.json` | restarts, because a decision to delete a tool needs history |
 | experience cards | `~/.dsh/storages/openfoam-workbench/experience/` | updates of the package |
+| the workspace layout and its task history | `<workspace>/WORKSPACE.md` | a new session, a host restart, a package update |
 | the package itself | `node_modules/<pkg>` | nothing: an update replaces the directory, which is why no state may live there |
 
 The rule behind all of it: **state goes outside the package and outside the case,
@@ -274,6 +275,7 @@ lib/buildlib.js     Make/files parsing, first compiler error, .so verification
 lib/knowledge.js    solver classification + error patterns + diagnosis
 lib/paperlib.js     PDF/paper extraction helpers
 lib/explib.js       experience cards + learned error patterns
+lib/workspacelib.js the workspace skeleton: idempotent init + read-only drift audit
 lib/settings-schema.js  native schemastery Config for Settings → Plugins
 lib/tools/*.js      one factory per group
 client.js           browser half: the mark on tool/skill rows, the Session-row run seat
