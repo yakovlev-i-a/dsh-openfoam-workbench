@@ -12,6 +12,28 @@ filled somebody else's. That is the problem this file and the two
 `openfoam_workspace_*` tools exist to remove: the layout is created once, written
 into `WORKSPACE.md`, and then *read* by later sessions instead of re-decided.
 
+## The two journals, and why they are checked
+
+`cases/JOURNAL.md` answers "what is this variant and why does it exist"; a directory
+listing cannot. One section per case, **keyed by its path inside `cases/`**
+(`## zhang2014/gas_m15`, not `## gas_m15`, which collided with any top-level variant
+and could not be mapped back to a directory). The first three lines are the identity —
+`origin:` (which tool or which manual copy produced the tree, and from what),
+`purpose:` (one sentence: the question this variant answers) and `created:` — and
+every later line is history, written by `dict_set` with the old and the new value.
+
+`postprocessing/figures.md` answers "which files does this picture own, and what does
+it not show". An entry is `### <name>` and lists `files:` — several files may belong to
+one entry (a script and its PDF and its PNG; a numbered sequence), which is the case
+the old append-only log could not express. `openfoam_render out_path` records itself;
+`openfoam_figure_record` records everything else.
+
+Both journals are compared with the disk by `openfoam_workspace_audit`, and the drift
+is a **warn**, not an info: a case with no section, a section for a directory that is
+gone, a section without a purpose, a file in `postprocessing/` that no entry mentions,
+an entry pointing at a file that is not there. Ten cases against one section used to
+be reported as `ok`, which is how a journal rots silently.
+
 ## The rule the skeleton encodes
 
 Everything the plugin produces has one of three shapes, and the shape decides the

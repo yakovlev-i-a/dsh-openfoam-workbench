@@ -1,5 +1,31 @@
 ## Unreleased
 
+### A journal nobody reads is not a journal
+
+A workspace held sixteen runs and a section in `cases/JOURNAL.md`; `postprocessing/`
+held two pictures and an empty table. The audit called that `ok`, because an
+unrecorded case was an **info** finding, the summary table in `figures.md` was never
+filled by anything, and the only writer of a figure row was `openfoam_render` with
+`out_path`. Three separate holes, one symptom: the journals did not describe the
+workspace.
+
+- A case section now carries its identity — `origin` (which tool or which manual copy,
+  and from what), `purpose` (the sentence the variant answers) and `created` — with
+  the edit history below it. `openfoam_case_record` writes or corrects that block, which
+  is the only way a tree that arrived by hand can enter the journal at all.
+- Sections are keyed by the path inside `cases/` (`## zhang2014/gas_m15`), not by the
+  directory name: a bundle of runs used to produce `## gas_m15`, which collides with a
+  top-level variant and cannot be mapped back to a directory.
+- `figures.md` holds named **entries** instead of an append-only line log: `### <name>`
+  owns `files:`, and one entry may own a script and its PDF and PNG, or a numbered
+  sequence. `openfoam_figure_record` records what a script produced; `openfoam_render
+  out_path` records itself under the file's own name.
+- `openfoam_workspace_audit` compares both files with the disk and reports drift as a
+  **warn**: a case with no section, a section whose directory is gone, a section with no
+  purpose, a file in `postprocessing/` that no entry mentions, an entry pointing at a
+  file that is not there. A directory under `cases/` that holds cases is reported as a
+  series with no entry.
+
 ### `rm -rf [0-9]*` is a deletion of `0`, and the guard never saw it
 
 A session removed the fields directory twice with the same command: `[0-9]*` looks

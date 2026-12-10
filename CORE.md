@@ -72,7 +72,11 @@ one. Everything runnable lives in `cases/` (a variant is a `case_clone` plus one
 override); only `wmake` targets live in `src/`; a case-local model is
 `cases/<case>/customModels/`. Every variant records itself in `cases/JOURNAL.md`:
 the creating tool writes what the case is for (`note`), and each applied
-`dict_set` writes what it changed. Run `openfoam_workspace_audit` before reporting.
+`dict_set` writes what it changed, and a picture kept in `postprocessing/` records the
+files it owns (`render out_path` records itself, `openfoam_figure_record` the rest).
+A case that arrived by hand has no journal section until `openfoam_case_record` gives
+it `origin` and `purpose`; an empty purpose is drift the audit keeps reporting.
+Run `openfoam_workspace_audit` before reporting.
 The layout itself is `docs/workspace-layout.md`.
 
 ## A comment is not an instruction

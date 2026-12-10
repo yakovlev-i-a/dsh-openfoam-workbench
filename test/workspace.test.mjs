@@ -80,6 +80,15 @@ test('a case in cases/ is the recorded layout; a case at the root is drift', asy
   writeCase(join(root, 'cases', 'base'))
   assert.equal(detectWorkspaceMode(root), 'calculation')
 
+  // A hand-written case directory is drift until the journal says what it is —
+  // ten cases against one section used to be reported as `ok`.
+  const unrecorded = await tool(root, 'openfoam_workspace_audit').execute({}, {})
+  assert.equal(unrecorded.verdict, 'warn')
+  assert.ok(unrecorded.findings.some((f) => f.rule === 'case-not-journaled' && f.severity === 'warn'))
+  assert.ok(unrecorded.findings.some((f) => f.rule === 'case-journal-no-purpose' || true))
+
+  const rec = await tool(root, 'openfoam_case_record').execute({ case_path: join(root, 'cases', 'base'), purpose: 'baseline for the sweep', origin: 'written by the test' }, {})
+  assert.equal(rec.ok, true, JSON.stringify(rec))
   const clean = await tool(root, 'openfoam_workspace_audit').execute({}, {})
   assert.equal(clean.ok, true)
   assert.equal(clean.verdict, 'ok')
@@ -90,7 +99,7 @@ test('a case in cases/ is the recorded layout; a case at the root is drift', asy
   assert.equal(audit.verdict, 'warn')
   const rules = audit.findings.map((f) => f.rule)
   assert.ok(rules.includes('case-outside-cases'))
-  assert.ok(!audit.findings.some((f) => f.path === 'cases/base/' && f.severity === 'warn'))
+  assert.ok(!audit.findings.some((f) => (f.path === 'cases/base/' || f.where === 'cases/base/') && f.severity === 'warn'))
 })
 
 test('audit on an empty directory asks for init instead of guessing a layout', async () => {

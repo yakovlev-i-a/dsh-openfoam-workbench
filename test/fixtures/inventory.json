@@ -21,6 +21,11 @@
       "parameters": "0ad09d516e9a532a"
     },
     {
+      "name": "openfoam_case_record",
+      "description": "1fd50094d758d0c5",
+      "parameters": "b827bed746b44133"
+    },
+    {
       "name": "openfoam_case_scaffold",
       "description": "f282234e2d31d750",
       "parameters": "2c625c0e0387141f"
@@ -109,6 +114,11 @@
       "name": "openfoam_fields_from_template",
       "description": "1b4e627ac96c4eb0",
       "parameters": "d295b7a8817c14ae"
+    },
+    {
+      "name": "openfoam_figure_record",
+      "description": "501627f501dcd8a5",
+      "parameters": "332053e9f64e2314"
     },
     {
       "name": "openfoam_find_source",
@@ -330,7 +340,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "c25af459f1ab6c5b"
+    "text": "c7703c2dce6de97b"
   },
   "skills": [
     {
