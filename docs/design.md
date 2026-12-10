@@ -207,7 +207,8 @@ A release is the same eleven steps every time, and CI is the gate:
 
 1. `package.json` version + `CHANGELOG.md` section + README status line;
 2. `node --test` (all green) and `node scripts/check-dead-exports.mjs`;
-3. regenerate `test/fixtures/inventory.json` if a description or parameter changed;
+3. regenerate `test/fixtures/inventory.json` with `node scripts/regen-inventory.mjs` if a
+   description or parameter changed (the tool is in `scripts/`, not in a scratch dir);
 4. `node scripts/make-market-index.mjs --out market/index.json --commit <40-char sha> --icon <raw icon url>`;
 5. commit, then commit the index (the index commit is what gets tagged);
 6. `git tag -a vX.Y.Z`, `gh release create`;
