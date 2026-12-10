@@ -1,9 +1,14 @@
 # Workspace layout
 
 The **workspace** is the one directory a session is pointed at: the project tree
-the user sets in DSH. It is `caseRoots[0]` when a profile pins one and the process
-cwd when it does not, so without a recorded layout every session sees a bare
-directory and invents its own tree. That is the problem this file and the two
+the user sets in DSH, i.e. the working directory DSH reports for the session. The
+plugin's `caseRoots` setting is *not* the workspace — it is a list of directories
+relative paths may fall back to when DSH reports none — and conflating the two put
+a skeleton, a case and a library into a different project in one session: the
+profile pinned `caseRoots[0]` to an old tree, and every creating tool defaulted
+there while the session was somewhere else. Without a recorded layout every
+session sees a bare directory and invents its own tree; with the two conflated it
+filled somebody else's. That is the problem this file and the two
 `openfoam_workspace_*` tools exist to remove: the layout is created once, written
 into `WORKSPACE.md`, and then *read* by later sessions instead of re-decided.
 

@@ -50,10 +50,10 @@ test('a failed plugin call is the evidence the escalation needs', async () => {
     assert.equal(esc.evidence.tried[0].failed, 1)
 
     // the hook now lets exactly one direct write through
-    const first = hook({ toolName: 'bash', args: { command: 'echo x >> system/controlDict' } }, () => ({ kind: 'allow' }))
+    const first = await hook({ toolName: 'bash', args: { command: 'echo x >> system/controlDict' } }, () => ({ kind: 'allow' }))
     assert.equal(first.kind, 'allow')
     assert.match(first.escalation || esc.escalationId, /esc_/)
-    const second = hook({ toolName: 'bash', args: { command: 'echo y >> system/controlDict' } }, () => ({ kind: 'allow' }))
+    const second = await hook({ toolName: 'bash', args: { command: 'echo y >> system/controlDict' } }, () => ({ kind: 'allow' }))
     assert.equal(second.kind, 'deny', 'the token is single use')
     assert.match(second.reason, /openfoam_escalate/)
     assert.ok(dir)
@@ -68,9 +68,9 @@ test('strict mode denies covered writes and allows a matching target only', asyn
   try {
     const { tools, hook } = mount({ enforceToolRouting: 'strict', caseRoots: [root] })
     await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'deltaT', value: '{ }' }).catch(() => {})
-    const denied = hook({ toolName: 'bash', args: { command: 'echo x >> system/controlDict' } }, () => ({ kind: 'allow' }))
+    const denied = await hook({ toolName: 'bash', args: { command: 'echo x >> system/controlDict' } }, () => ({ kind: 'allow' }))
     assert.equal(denied.kind, 'deny')
-    const allowedRead = hook({ toolName: 'bash', args: { command: 'ls system' } }, () => ({ kind: 'allow' }))
+    const allowedRead = await hook({ toolName: 'bash', args: { command: 'ls system' } }, () => ({ kind: 'allow' }))
     assert.equal(allowedRead.kind, 'allow')
   } finally {
     rmSync(root, { recursive: true, force: true })

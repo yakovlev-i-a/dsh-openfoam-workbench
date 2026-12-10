@@ -57,7 +57,9 @@ test('apply registers a pre-execute hook that honours enforceToolRouting', async
       continue
     }
     assert.ok(hook, `${mode}: hook installed`)
-    const out = hook[1]({ toolName: 'bash', args: { command: 'echo x >> system/controlDict' } }, () => ({ kind: 'allow' }))
+    // The seam is awaited by the harness (it resolves the session directory), so
+    // the test awaits it too.
+    const out = await hook[1]({ toolName: 'bash', args: { command: 'echo x >> system/controlDict' } }, () => ({ kind: 'allow' }))
     assert.equal(out.kind, expected, mode)
   }
   resetRoutingReport()

@@ -1,3 +1,25 @@
+## Unreleased
+
+### A relative path means "here", and "here" is the session, not a pinned profile root
+
+A session opened a fresh workspace, called `openfoam_workspace_init` without a root, and
+the skeleton appeared **inside a different project**: the profile's `caseRoots[0]`, an old
+tree the plugin had been pointed at months earlier. Every creating tool defaulted there,
+so a whole task could be built in the wrong directory while every result said `ok: true`.
+The plugin never asked DSH where the session was, and `CORE.md` asserted the wrong thing
+in writing ("the workspace is `caseRoots[0]`").
+
+- The plugin now reads the session directory from DSH (`workingDirectory.ensure`) on
+  every tool call and resolves **relative paths against it**: a case path, a clone
+  destination, a scaffold path, the workspace root. `caseRoots` stays as the fallback for
+  a context that reports no directory, and as the containment boundary.
+- The layout guard (`enforceWorkspaceLayout`) judges a new case against the session
+  workspace; a tree inside an old `caseRoots` entry is not its business.
+- `CORE.md` and `docs/workspace-layout.md` state the rule instead of the opposite one:
+  the workspace is the session's working directory, `caseRoots` is not the workspace.
+- The seam that carries both guards is now awaited (it resolves the session directory);
+  a restricted context without the service still mounts, and the getter never throws.
+
 ## v0.9.67
 
 ### The workspace layout is a frame, not a per-task improvisation

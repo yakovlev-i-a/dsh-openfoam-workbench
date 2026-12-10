@@ -318,19 +318,19 @@
     {
       "name": "openfoam_workspace_audit",
       "description": "25eab76acd9464f5",
-      "parameters": "055ec92e52563601"
+      "parameters": "c9cef30661f60f98"
     },
     {
       "name": "openfoam_workspace_init",
       "description": "c9e588c5f4eeb2cd",
-      "parameters": "9bca5f2e406cfbe6"
+      "parameters": "a5947932eb863a72"
     }
   ],
   "section": {
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "749944e826df2afe"
+    "text": "c25af459f1ab6c5b"
   },
   "skills": [
     {
