@@ -1,5 +1,24 @@
 ## Unreleased
 
+### `rm -rf [0-9]*` is a deletion of `0`, and the guard never saw it
+
+A session removed the fields directory twice with the same command: `[0-9]*` looks
+like "the time directories" and matches `0`. The routing guard classified *writes* to
+case dictionaries, so a deletion — no `system/`, `constant/` or `0/` path in the
+command, no `>>` — was not a hit at all, and the cleaner that exists for exactly this
+was never suggested.
+
+- A shell deletion (`rm`, `rmdir`, `unlink`, `shred`, `find -delete`) is classified as
+  a deletion. When a token can match `0`, `constant/` or `system/` — `[0-9]*`, `*`, a
+  literal `0` — it is refused **in every routing mode short of `off`** (in `warn` too:
+  `warn` prefers a plugin tool, it does not licence data loss) and the reason names the
+  directories it would have taken.
+- `rm -rf 0.5 processor*`, `./postProcessing` and `find -delete` on case artefacts are
+  a deletion too, redirected to `openfoam_clean`; `/tmp/scratch` and `rm -f notes.txt`
+  are left alone, because noise teaches users to bypass the guard.
+- `openfoam_clean` says why it exists: a time is a number (`keepLatest`, `keepTimes`,
+  `keepRegex`), not a glob, and `0/`, `constant/`, `system/` are out of reach.
+
 ### A relative path means "here", and "here" is the session, not a pinned profile root
 
 A session opened a fresh workspace, called `openfoam_workspace_init` without a root, and

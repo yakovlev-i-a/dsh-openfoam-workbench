@@ -403,6 +403,13 @@ The cost of getting this wrong is asymmetric: the per-time route is not merely s
 it is the one that makes an agent write a hand-made VTK pipeline and then reconstruct
 the case into 30 GB.
 
+## A glob is not a filter
+
+`rm -rf [0-9]*` looks like "remove the time directories" and removes `0` as well, because `0` is a single digit. Restoring the fields from the tutorial is the usual next hour. Two rules follow:
+
+- the shell deletion of a case tree is classified as a deletion, not a write. When the pattern can match `0/`, `constant/` or `system/` the call is refused **in every routing mode short of `off`** — `warn` exists to prefer a plugin tool, not to allow losing the fields — and the refusal names the directories it would have taken;
+- `openfoam_clean` is the tool that exists for this: dry run by default, `keepLatest` / `keepTimes` / `keepRegex` select what survives, and `0/`, `constant/`, `system/` are structurally out of reach. A number is a better filter than a glob because `0.5` is not `0`.
+
 ## A library name is resolved by the loader, not by your build
 
 `libs ("libamrTopoChanger.so")` names a file, and the file that loads is the first of that name on `LD_LIBRARY_PATH` — usually `~/OpenFOAM/<user>-<ver>/platforms/<plat>/lib` before the build tree you just compiled. Edit, rebuild, rerun, nothing changes: the run is still loading the old copy, and nothing says so. `openfoam_check` now reports `case-library-shadowed` with every copy, its size and mtime, and which one wins; the fix is one `libPaths` entry, not a rebuild.

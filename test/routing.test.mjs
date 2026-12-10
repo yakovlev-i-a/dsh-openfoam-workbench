@@ -99,3 +99,58 @@ test('strict refuses a shell-launched run without offering an escalation', () =>
   assert.doesNotMatch(r.reason, /openfoam_escalate/, 'a run has a tool; an exception is not the answer')
   assert.equal(routingReport().events.at(-1).decision, 'deny')
 })
+
+test('a shell deletion of a case tree is redirected to the cleaner', () => {
+  // `rm -rf [0-9]*` removes `0` as well: `[0-9]*` is not "the time directories".
+  // The classifier never saw a deletion at all, so this ran unguarded, repeatedly.
+  const doomed = classifyToolCall('bash', { command: 'rm -rf [0-9]*' })
+  assert.equal(doomed.hit, true)
+  assert.equal(doomed.kind, 'delete')
+  assert.equal(doomed.severity, 'critical')
+  assert.match(doomed.reason, /0\//)
+  assert.match(doomed.redirect, /openfoam_clean/)
+
+  const star = classifyToolCall('bash', { command: 'rm -rf *' })
+  assert.equal(star.severity, 'critical', 'a bare star takes constant/ and system/ too')
+  assert.match(star.reason, /constant\//)
+
+  // A literal fields directory is called out as itself, not as a pattern match.
+  const literal = classifyToolCall('bash', { command: 'rm -rf 0' })
+  assert.equal(literal.severity, 'critical')
+  assert.doesNotMatch(literal.reason, /matches/)
+
+  // Ordinary cleanups are a deletion of case artefacts — still the cleaner's job.
+  for (const command of ['rm -rf 0.5 1.0', 'rm -rf processor*', 'rm -rf ./postProcessing', 'find . -maxdepth 1 -name "processor*" -delete']) {
+    const hit = classifyToolCall('bash', { command })
+    assert.equal(hit.hit, true, command)
+    assert.equal(hit.kind, 'delete', command)
+    assert.equal(hit.severity, undefined, command)
+  }
+
+  // Deleting something that is not a case is not this guard's business.
+  for (const command of ['rm -rf /tmp/scratch', 'rm -f notes.txt', 'ls -la', 'cat system/controlDict']) {
+    assert.equal(classifyToolCall('bash', { command }).hit, false, command)
+  }
+})
+
+test('strict mode refuses the deletion and names the cleaner', () => {
+  const verdict = evaluateToolCall({ toolName: 'bash', args: { command: 'rm -rf [0-9]*' }, mode: 'deny' })
+  assert.equal(verdict.decision, 'deny')
+  assert.match(verdict.reason, /openfoam_clean/)
+})
+
+test('a critical deletion is refused even in warn mode, and warn still warns', () => {
+  // warn exists to prefer a plugin tool, not to allow removing 0/.
+  const critical = evaluateToolCall({ toolName: 'bash', args: { command: 'rm -rf [0-9]*' }, mode: 'warn' })
+  assert.equal(critical.decision, 'deny')
+  assert.equal(critical.destructive, true)
+  assert.match(critical.reason, /Nothing was removed/)
+
+  const ordinary = evaluateToolCall({ toolName: 'bash', args: { command: 'rm -rf 0.5' }, mode: 'warn' })
+  assert.equal(ordinary.decision, 'warn')
+  const strict = evaluateToolCall({ toolName: 'bash', args: { command: 'rm -rf 0.5' }, mode: 'deny' })
+  assert.equal(strict.decision, 'deny')
+
+  // `off` stays the documented escape hatch.
+  assert.equal(evaluateToolCall({ toolName: 'bash', args: { command: 'rm -rf [0-9]*' }, mode: 'off' }).decision, 'allow')
+})
