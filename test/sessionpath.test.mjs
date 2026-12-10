@@ -81,8 +81,7 @@ test('workspace_init writes into the session directory, not into caseRoots[0]', 
     skills: { register() {} },
     tools: { register: (t) => { tools[t.name] = t } },
     on: () => {},
-    get: () => undefined,
-    workingDirectory: { ensure: async () => session },
+    get: (name) => (name === 'workingDirectory' ? { ensure: async () => session } : undefined),
   }, { caseRoots: [oldRoot], enforceToolRouting: 'off', enforceWorkspaceLayout: 'off' })
   const out = await tools.openfoam_workspace_init.execute({ mode: 'solver' }, { agent: { id: 'a1' }, signal: undefined })
   assert.equal(out.ok, true, JSON.stringify(out))
