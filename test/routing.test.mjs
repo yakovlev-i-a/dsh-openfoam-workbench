@@ -154,3 +154,21 @@ test('a critical deletion is refused even in warn mode, and warn still warns', (
   // `off` stays the documented escape hatch.
   assert.equal(evaluateToolCall({ toolName: 'bash', args: { command: 'rm -rf [0-9]*' }, mode: 'off' }).decision, 'allow')
 })
+
+test('in warn mode the note reaches the result instead of nowhere', async () => {
+  // "warn" was silent for bash: the decision came back, and the hook attached it to
+  // nothing, so a shell deletion of a case artefact looked like a clean run.
+  const { apply } = await import('../lib/index.js')
+  let hook = null
+  apply({
+    systemPrompt: { section() {} },
+    skills: { register() {} },
+    tools: { register() {} },
+    on: (e, f) => { if (e === 'tools/pre-execute') hook = f },
+    get: () => undefined,
+  }, { caseRoots: [], enforceWorkspaceLayout: 'off' })
+  const out = await hook({ toolName: 'bash', args: { command: 'rm -rf 0.5' } }, () => ({ kind: 'allow', note: 'done' }))
+  assert.equal(out.kind, 'allow')
+  assert.match(String(out.routingWarning || ''), /openfoam_clean|case directory/)
+  assert.equal(out.note, 'done', 'the downstream result is passed through untouched')
+})

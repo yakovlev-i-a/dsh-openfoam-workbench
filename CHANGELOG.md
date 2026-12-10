@@ -16,6 +16,9 @@ was never suggested.
 - `rm -rf 0.5 processor*`, `./postProcessing` and `find -delete` on case artefacts are
   a deletion too, redirected to `openfoam_clean`; `/tmp/scratch` and `rm -f notes.txt`
   are left alone, because noise teaches users to bypass the guard.
+- In `warn` mode the note now rides on the tool result as `routingWarning`: it used to be
+  computed and attached to nothing, so `rm -rf 0.5` and a shell `blockMesh` looked
+  exactly like a clean run.
 - `openfoam_clean` says why it exists: a time is a number (`keepLatest`, `keepTimes`,
   `keepRegex`), not a glob, and `0/`, `constant/`, `system/` are out of reach.
 
