@@ -1,5 +1,22 @@
 ## Unreleased
 
+### One run history, in the journal — no separate runbook
+
+Two append-only diaries at the workspace root (`runbook.md ## Runs` and
+`WORKSPACE.md ## Tasks`) recorded the same kind of event as two other files. A run
+belongs to a case, and a case already has a journal section, so the run line now
+lives there, interleaved with the edits.
+
+- `runbook.md` and `## Tasks` are gone. `WORKSPACE.md` is declarative (brief + layout +
+  mode), and the single human history of the workspace is `cases/JOURNAL.md`.
+- A finished local run appends `run <id> · <status> · t=… · <wall> · <command>` to the
+  owning case's section, idempotently by `run <id>`; the machine half stays in
+  `<case>/.openfoam-runs/` (liveness, `run_list`).
+- `openfoam_run_record` (68th tool) writes a run the plugin did not start — a cluster
+  run, a colleague's run — with a `site:` tag, deduplicated by the whole line. This is
+  the run the study most needs to remember and no local daemon ever saw.
+- `docs/workspace-layout.md` renames the two-record section and shows the merged shape.
+
 ### `postprocessing/` is not only pictures
 
 The audit called an undescribed file a `figure`, which is wrong once the directory holds

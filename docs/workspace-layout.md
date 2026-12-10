@@ -62,17 +62,17 @@ folder — not the wording of the task:
 | **case-local** | a model used by one case (`customModels/<Class>`) | `cases/<case>/customModels/<Class>/` | `openfoam-code-modify` |
 
 A case never lives at the workspace root and never outside `cases/`: the root has
-to keep room for the shared tooling (`scripts/`, `postprocessing/`, `runbook.md`),
-and a variant is cheap — a clone plus one override, not a new skeleton.
+to keep room for the shared tooling (`scripts/`, `postprocessing/`, `dist/`), and a
+variant is cheap — a clone plus one override, not a new skeleton.
 
 ## The skeleton
 
 ```text
 <workspace>/                 # the project root the user sets in DSH
-  WORKSPACE.md               # brief, layout map and task history (the marker)
+  WORKSPACE.md               # brief, layout map and mode (the marker) — declarative, no diary
   refs/                      # papers, code fragments, upstream libraries — the user's, never written
   cases/
-    JOURNAL.md               # what each case is, its role, and every change made to it
+    JOURNAL.md               # what each case is, its role, its edits and its runs
     base/                    # the validated setup: role: mother, series: radiation
     rad-on/                  # a variant: clone of base + one dict_set override
     test-coarse/             # a cheap test run, same shape
@@ -83,7 +83,6 @@ and a variant is cheap — a clone plus one override, not a new skeleton.
     figures.md               # one entry per figure: case, time, field, what it shows, caveat
     *.png
   dist/                      # packages you hand over: archives built by a script, never edited
-  runbook.md                 # human table: what was launched, where, parameters, outcome
 ```
 
 `src/` is created in the `solver` and `library` modes and left alone otherwise. There is
@@ -116,9 +115,9 @@ openfoam_case_record(case_path: "cases/base", role: "mother", series: "radiation
 and the audit reports a reference that keeps changing after that — a sweep is supposed to
 start from the setup that was validated, not from whatever it became.
 
-The shared `scripts/`, `postprocessing/` and `runbook.md` stay in one place, so ten
-variants do not mean ten copies of the tooling. `openfoam_clean(cases: [...])`
-cleans the whole series in one dry run.
+The shared `scripts/` and `postprocessing/` stay in one place, so ten variants do
+not mean ten copies of the tooling. `openfoam_clean(cases: [...])` cleans the whole
+series in one dry run.
 
 ### `cases/JOURNAL.md` is the map of the variants
 
@@ -130,25 +129,34 @@ one section per case:
   `openfoam_clone_tutorial` and `openfoam_case_scaffold` take a `note` ("what this
   case is for") and record the source they copied;
 - one **change line per applied `openfoam_dict_set`** — `file · entry: old → new` —
-  because a clone changes nothing and the difference from the seed *is* the edit.
+  because a clone changes nothing and the difference from the seed *is* the edit;
+- one **run line per finished run** — `run <id> · <status> · t=<…> · <wall> [· site:
+  <…>] · <command>` — appended by the run tools when a local run ends, and by
+  `openfoam_run_record` for a run the plugin did not start (a cluster run), so every
+  launch this workspace saw lives in one place, grouped by the case it belongs to.
 
 A preview, a refused edit and a case outside a workspace's `cases/` write nothing;
-the machine undo record stays in `<case>/.openfoam-changes/`. The journal is
-history, not a rollback mechanism.
+the machine undo record stays in `<case>/.openfoam-changes/`, and the machine half
+of a run stays in `<case>/.openfoam-runs/`. The journal is the human history, not a
+rollback or a liveness mechanism.
 
-### `runbook.md` and `.openfoam-runs/` are different records
+### The run history lives in the journal, next to the edits
 
-`<case>/.openfoam-runs/` is the machine registry (`runId`, pid, log, verdict) that
-the run tools maintain. `runbook.md` is the human plan and history: which case,
-which override, which cluster, how long, how it ended. Neither replaces the other.
+There is no separate run file. A finished run is one line in the case's own journal
+section, interleaved with the edits in the order they happened — the same case, the
+same place, one human history. Two halves still differ:
 
-The plugin keeps the history itself: a run that reaches a terminal state
-(`success`, `interrupted`, `stopped`, `failed`) appends one line under `## Runs`
-in the workspace `runbook.md` — case, verdict, last time, wall time, `runId`,
-command. The timestamp is the run's `startedAt`, not "now", so the line is
-deterministic and the append is idempotent across snapshots and a host restart.
-The table above the section is the plan you write by hand; the plugin never
-rewrites it.
+- `<case>/.openfoam-runs/` is the **machine** half (`runId`, pid, log, verdict) the
+  run tools poll for liveness and read back for `openfoam_run_list`;
+- the `run …` line in `cases/JOURNAL.md` is the **human** half, which survives the
+  case directory and records runs the plugin never saw — `openfoam_run_record` writes
+  a cluster run with a `site:` tag, because a run launched on a cluster is the one a
+  study most needs to remember and the one no local daemon knows about.
+
+A local run that reaches a terminal state (`success`, `interrupted`, `stopped`,
+`failed`) is appended by the run tools, keyed by `run <id>` so the append is
+idempotent across a restart; a cluster run is keyed by the whole line. The audit
+reads both files and reports a case with no section and a run with no case.
 
 ### `figures.md` is the provenance of a picture
 
@@ -186,12 +194,12 @@ case; `detect` is reported by the tools as `detectedMode`.
 ## The two tools
 
 ```text
-openfoam_workspace_init(mode: "calculation", task: "channel Re=400")
+openfoam_workspace_init(mode: "calculation")
 openfoam_workspace_audit()
 ```
 
 - **`openfoam_workspace_init`** creates the skeleton, writes `WORKSPACE.md`, seeds
-  `postprocessing/figures.md` and `runbook.md`, and appends one task line. It is
+  `postprocessing/figures.md`. It is
   idempotent and non-destructive: an existing file is kept, an existing `refs/` is
   not walked into, and a second call reports `markerCreated: false` and
   `dirsCreated: []`. Calling it with a different mode updates the `mode:` line and

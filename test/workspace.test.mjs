@@ -17,10 +17,10 @@ const writeCase = (dir) => {
   writeFileSync(join(dir, 'system', 'controlDict'), 'FoamFile { class dictionary; object controlDict; }\napplication icoFoam;\n')
 }
 
-test('init writes the fixed skeleton, records the mode and appends one task', async () => {
+test('init writes the fixed skeleton and records the mode — no runbook, no task log', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
   const init = tool(root, 'openfoam_workspace_init')
-  const first = await init.execute({ mode: 'calculation', task: 'channel Re=400' }, {})
+  const first = await init.execute({ mode: 'calculation' }, {})
   assert.equal(first.ok, true)
   assert.equal(first.markerCreated, true)
   assert.equal(first.mode, 'calculation')
@@ -29,33 +29,31 @@ test('init writes the fixed skeleton, records the mode and appends one task', as
   }
   assert.equal(existsSync(join(root, 'src')), false, 'calculation mode has no src/')
   assert.ok(existsSync(join(root, 'postprocessing', 'figures.md')))
-  assert.ok(existsSync(join(root, 'runbook.md')))
+  assert.equal(existsSync(join(root, 'runbook.md')), false, 'run history lives in cases/JOURNAL.md now')
   const marker = readFileSync(join(root, 'WORKSPACE.md'), 'utf8')
   assert.match(marker, /^mode: calculation/m)
-  assert.match(marker, /channel Re=400/)
+  assert.doesNotMatch(marker, /## Tasks/, 'WORKSPACE.md is declarative: no append-only task diary')
 })
 
-test('init is idempotent: a second call creates nothing and does not duplicate the task', async () => {
+test('init is idempotent: a second call creates nothing', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
   const init = tool(root, 'openfoam_workspace_init')
-  await init.execute({ mode: 'calculation', task: 'channel Re=400' }, {})
-  const second = await init.execute({ mode: 'calculation', task: 'channel Re=400' }, {})
+  await init.execute({ mode: 'calculation' }, {})
+  const second = await init.execute({ mode: 'calculation' }, {})
   assert.equal(second.ok, true)
   assert.equal(second.markerCreated, false)
   assert.deepEqual(second.dirsCreated, [])
   assert.deepEqual(second.filesCreated, [])
-  const marker = readFileSync(join(root, 'WORKSPACE.md'), 'utf8')
-  assert.equal(marker.split('\n').filter((l) => l.includes('channel Re=400')).length, 1)
 })
 
 test('init never overwrites a user file and never walks into refs/', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
   mkdirSync(join(root, 'refs'), { recursive: true })
   writeFileSync(join(root, 'refs', 'paper.pdf'), 'user bytes')
-  writeFileSync(join(root, 'runbook.md'), '# my own runbook\n')
+  writeFileSync(join(root, 'notes.md'), '# my own notes\n')
   await tool(root, 'openfoam_workspace_init').execute({ mode: 'calculation' }, {})
   assert.equal(readFileSync(join(root, 'refs', 'paper.pdf'), 'utf8'), 'user bytes')
-  assert.equal(readFileSync(join(root, 'runbook.md'), 'utf8'), '# my own runbook\n')
+  assert.equal(readFileSync(join(root, 'notes.md'), 'utf8'), '# my own notes\n')
 })
 
 test('solver mode creates src/ and detection reads Make/files', async () => {
