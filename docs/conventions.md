@@ -467,6 +467,38 @@ MPI flags are parsed, not refused: `mpirun -np 4 --bind-to none --map-by node fo
 
 **A surface hides everything behind it.** A hot sphere inside a 2 × 0.4 × 0.4 m box renders as a uniformly cold box: the outer boundary is what the camera sees, and no camera angle, zoom or colour map reaches the interior — the report "the sphere at 350 K is not visible" is a property of looking from outside, not a bug. `slice: "y"` cuts the case with a plane (through the middle by default, `{axis: "y", at: 0.2}` for a coordinate) and colours the cut, where the disc appears at once; the reply reports `slice.cells`. Hand-written pvpython is the wrong route here for three reasons that all bit one session: a distribution ParaView 5.x crashes headless at the X11 interactor (`/opt` 6.x works), `ColorBy` differs between 5.x and 6.x, and a script written to `/tmp` by one command is gone by the next — the plugin's own pipeline is the one that survives.
 
+## A run does not own the machine
+
+`mpirun -np 8 foamRun` on a six-core box with three other runs already plugged in
+does not fail: it starts, everything gets slower, and no line in any log says why.
+Measured twice in real sessions — leftover ranks took the step from 0.064 s to
+2.5 s, and a host sat at 1-minute load 29.79 on 6 CPUs with zero runs the plugin
+knew about.
+
+So before a solver launch the run tools compare what is asked with what is free:
+`free = host CPUs − ranks of runs this plugin holds` (`running`, `stopping` and
+`stalled` records all count — a stalled run still holds its cores), and the host's
+1-minute load is read as a second signal. `availableParallelism()` is used rather
+than `cpus().length`, so a container that reports its host's 64 cores does not let a
+run ask for 64.
+
+- **more ranks than free** — the tool returns `needs_input` (`parallel-capacity`)
+  with the numbers and three answers: run anyway, reduce to the free cores, wait.
+  The agent asks in the user's language; nothing starts until it is answered.
+- **busy host, but the ranks fit** — the run starts and the reply carries
+  `capacityNote` with the numbers. A question here would nag on every loaded
+  workstation and get switched off.
+- **cheap utilities are never gated** — `blockMesh`, `checkMesh`, `decomposePar`,
+  `foamToVTK` and the like finish in seconds.
+- **a cluster is not this machine.** The plugin cannot see a queue, and the note
+  says so instead of pretending: a local load average is not a cluster verdict.
+
+`capacityGate: ask | warn | off` (default `ask`) sets the behaviour; `warn` starts the
+run and only reports. The session itself cannot enumerate the host's processes from
+inside the sandbox (`ps` shows three pids), which is why the second signal is
+`loadavg` and the first is the plugin's own registry — `openfoam_run_list` now
+reports `runningRanks` so the agent can see what is already booked.
+
 ## A long run needs a watchdog, not hope
 
 `openfoam_run_solver_async` starts the process, records it in the workbench

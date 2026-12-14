@@ -50,7 +50,9 @@ quote the measured number — a guess is not evidence.
   see inside a body, bounds to read a seam).
 - stop a run with openfoam_solver_stop, never job_kill (it only removes the watcher; mpirun can die and leave ranks).
 - runs -> openfoam_run (short) / openfoam_run_solver_async (long, incl.
-  `mpirun -np N foamMultiRun`, a harness job whose End wakes you); progress/ETA/verdict -> openfoam_solve_verify;
+  `mpirun -np N foamMultiRun`, a harness job whose End wakes you); a launch needing
+  more ranks than the host has free returns `needs_input` (capacityGate) — ask, never
+  start a second run on a saturated machine; progress/ETA/verdict -> openfoam_solve_verify;
   wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
   openfoam_lts_report; STL -> openfoam_stl_generate; every patch typed `patch`
   -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk;

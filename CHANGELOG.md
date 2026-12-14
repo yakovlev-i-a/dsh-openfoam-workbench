@@ -1,5 +1,23 @@
 ## Unreleased
 
+### A launch asks before it saturates the machine
+
+`mpirun -np 8 foamRun` on a six-core host with other runs already plugged in starts
+happily and only gets slower — no error anywhere. Two real sessions measured it: the
+step went from 0.064 s to 2.5 s, and a host sat at 1-minute load 29.79 on 6 CPUs while
+the plugin knew of no runs at all.
+
+- Before a solver launch the run tools compare the requested ranks with
+  `host CPUs − ranks of runs this plugin holds` (`running`, `stopping`, `stalled`).
+- More ranks than free → `needs_input` (`parallel-capacity`) with the numbers and three
+  answers: run anyway, reduce to the free cores, wait. Nothing starts unanswered.
+- A busy host whose ranks still fit → the run starts and the reply carries
+  `capacityNote`; a question there would nag and get switched off.
+- Cheap utilities (`blockMesh`, `checkMesh`, `decomposePar`, `foamToVTK`, …) are never
+  gated. A cluster queue cannot be seen from here, and the note says so.
+- `capacityGate: ask | warn | off` (default `ask`); `openfoam_run_list` reports
+  `runningRanks` and the host capacity, so what is already booked is visible.
+
 ### A solver you built runs without an `extraCommands` entry
 
 `openfoam_run` refused a custom solver (`foamMultiRunLCCHT`) with "not in the command
