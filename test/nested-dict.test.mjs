@@ -95,6 +95,29 @@ test('a one-line block still resolves', () => {
   assert.equal(r.text.trim(), 'PIMPLE { maxCo 0.5; maxDeltaT 0.2; }')
 })
 
+test('a block whose braces share a line is not mistaken for an empty body', () => {
+  // `PIMPLE` on one line and `{}` on the next is a common hand-written layout.
+  // The block opens and closes on the brace line, so the appended key must go
+  // inside it — not after the closing brace, where the solver never sees it.
+  const empty = 'PIMPLE\n{}\n'
+  const r = replaceEntryAtPath(empty, ['PIMPLE', 'maxCo'], '0.9', true)
+  assert.equal(r.ok, true)
+  assert.equal(r.text.trim(), 'PIMPLE\n{ maxCo 0.9; }')
+  assert.equal(entryValueAtPath(r.text, ['PIMPLE', 'maxCo']), '0.9')
+
+  const spaced = 'PIMPLE\n{   }\n'
+  const rs = replaceEntryAtPath(spaced, ['PIMPLE', 'maxCo'], '0.9', true)
+  assert.equal(rs.text.trim(), 'PIMPLE\n{ maxCo 0.9; }')
+
+  // The same line may already hold a body, and a comment must not hide the brace.
+  const filled = 'PIMPLE\n{ nOuterCorrectors 2; }\n'
+  const rf = replaceEntryAtPath(filled, ['PIMPLE', 'maxCo'], '0.9', true)
+  assert.equal(entryValueAtPath(rf.text, ['PIMPLE', 'maxCo']), '0.9')
+  assert.match(rf.text, /\{ nOuterCorrectors 2; maxCo 0\.9; \}/)
+  const commented = 'PIMPLE\n{ /* } */ }\n'
+  assert.equal(entryValueAtPath(replaceEntryAtPath(commented, ['PIMPLE', 'maxCo'], '0.9', true).text, ['PIMPLE', 'maxCo']), '0.9')
+})
+
 test('findSubDictBlock finds a brace on its own line', () => {
   const lines = FV_SOLUTION.split('\n')
   const blk = findSubDictBlock(lines, 0, lines.length, 'PIMPLE')
@@ -119,6 +142,27 @@ test('dict_set writes PIMPLE/maxDeltaT, refuses a missing block, and undoes it',
     assert.equal(undo.applied, true)
     assert.equal(undo.removed, true)
     assert.doesNotMatch(readFileSync(join(dir, 'system/fvSolution'), 'utf8'), /maxDeltaT/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('dict_set append on a brace-only block writes inside it, not after it', async () => {
+  const { root, dir } = makeCase()
+  try {
+    writeFileSync(join(dir, 'system/fvSolution'), 'PIMPLE\n{}\n')
+    const tools = mount(root)
+    const r = await tools.openfoam_dict_set.execute({ casePath: dir, file: 'fvSolution', entry: 'PIMPLE/maxCo', value: '0.9', append: true, apply: true })
+    assert.equal(r.ok, true)
+    assert.equal(r.applied, true)
+    const text = readFileSync(join(dir, 'system/fvSolution'), 'utf8')
+    assert.equal(text.trim(), 'PIMPLE\n{ maxCo 0.9; }')
+    assert.equal(entryValueAtPath(text, ['PIMPLE', 'maxCo']), '0.9')
+    // Undo must remove the key from the now one-line block, not refuse it.
+    const undo = await tools.openfoam_dict_undo.execute({ casePath: dir, changeId: r.changeId })
+    assert.equal(undo.applied, true)
+    assert.equal(undo.removed, true)
+    const after = readFileSync(join(dir, 'system/fvSolution'), 'utf8')
+    assert.doesNotMatch(after, /maxCo/)
+    assert.match(after, /\{\s*\}/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

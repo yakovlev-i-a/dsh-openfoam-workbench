@@ -41,7 +41,7 @@ every later line is history, written by `dict_set` with the old and the new valu
 `postprocessing/figures.md` answers "which files does this picture own, and what does
 it not show". An entry is `### <name>` and lists `files:` — several files may belong to
 one entry (a script and its PDF and its PNG; a numbered sequence), which is the case
-the old append-only log could not express. `openfoam_render out_path` records itself;
+the old append-only log could not express. `openfoam_render out_path` and `openfoam_plot out_path` record themselves;
 `openfoam_figure_record` records everything else.
 
 Both journals are compared with the disk by `openfoam_workspace_audit`, and the drift
@@ -170,6 +170,10 @@ workspace root) and the tool copies the PNG there and appends one line under
 `## Renders` in `postprocessing/figures.md` — file, case, time, field, view and your
 `note`. A frame without `out_path` leaves no file and no row; a saved frame without
 a note is recorded as `— (no note)`, so the gap stays visible.
+
+`openfoam_plot` writes one entry that owns three files: the PNG, the generic
+matplotlib script and the JSON data the script read. Re-plotting to the same path
+replaces that entry instead of stacking a second one.
 
 ## Modes
 

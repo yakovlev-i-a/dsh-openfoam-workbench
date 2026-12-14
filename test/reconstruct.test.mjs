@@ -3,10 +3,11 @@
 // decomposed, and refuse an unknown time before launching anything.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULTS } from '../lib/runtime.js'
+import { discoverFoamRoots } from '../lib/discover.js'
 import { commandAllowed } from '../lib/of-case.js'
 import runTools from '../lib/tools/run.js'
 
@@ -25,6 +26,42 @@ const cfg = { ...DEFAULTS, caseRoots: [] }
 const toolsOf = () => runTools({ cfg, getJobs: () => null })
 const reconstruct = () => toolsOf().find((t) => t.name === 'openfoam_reconstruct')
 const run = () => toolsOf().find((t) => t.name === 'openfoam_run')
+
+function dict(text, name, cls = 'dictionary') {
+  return `FoamFile\n{\n    format ascii;\n    class ${cls};\n    location "system";\n    object ${name};\n}\n${text}`
+}
+
+// A multi-region case has constant/<region>/polyMesh and, after decomposePar
+// -allRegions, processorN/<time>/<region>. Empty directories are enough to reach
+// reconstructPar; the fake mesh makes the call fail after the command is built.
+function makeMultiCase({ regionSolvers = true, regionFirst = false, regions = ['fluid', 'solid'] } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'ofwb-recon-mr-'))
+  const caseDir = join(root, 'case')
+  mkdirSync(join(caseDir, 'system'), { recursive: true })
+  const rs = regionSolvers ? `regionSolvers\n{\n${regions.map((r) => `    ${r} ${r};`).join('\n')}\n}\n` : ''
+  writeFileSync(join(caseDir, 'system', 'controlDict'), dict(`application foamMultiRun;\nstartFrom startTime;\nstartTime 0;\nendTime 1;\n${rs}`, 'controlDict'))
+  writeFileSync(join(caseDir, 'system', 'decomposeParDict'), dict('numberOfSubdomains 2;\nmethod scotch;\n', 'decomposeParDict'))
+  for (const r of regions) {
+    mkdirSync(join(caseDir, 'constant', r, 'polyMesh'), { recursive: true })
+    writeFileSync(join(caseDir, 'constant', r, 'polyMesh', 'boundary'), '')
+  }
+  for (const p of ['processor0', 'processor1']) {
+    for (const r of regions) {
+      const dir = regionFirst ? join(caseDir, p, r, '0.1', 'polyMesh') : join(caseDir, p, '0.1', r, 'polyMesh')
+      mkdirSync(dir, { recursive: true })
+    }
+  }
+  return caseDir
+}
+
+function foamCfg(want = null) {
+  const { foamRoots } = discoverFoamRoots()
+  const key = want
+    ? Object.keys(foamRoots).find((k) => k.startsWith(want))
+    : (Object.keys(foamRoots).find((k) => k.startsWith('org')) || Object.keys(foamRoots)[0])
+  if (!key) return null
+  return { ...DEFAULTS, caseRoots: [], foamRoots, defaultDistribution: key }
+}
 
 test('reconstruct refuses a case that was never decomposed', async () => {
   const dir = makeCase({ makeProcessor: false })
@@ -73,4 +110,32 @@ test('reconstructPar is whitelisted with the flags the tool builds', () => {
   // The org-14 binary does not exist, but the whitelist is distribution-agnostic:
   // com builds ship reconstructParMesh and the plugin must not reject it.
   assert.equal(commandAllowed('reconstructParMesh -time 0.05').ok, true)
+})
+
+test('a multi-region case reconstructs with -allRegions, not region0 only', async (t) => {
+  const c = foamCfg('org')
+  if (!c) return t.skip('no OpenFOAM.org installation to build the command')
+  const dir = makeMultiCase({ regionSolvers: true })
+  const r = await runTools({ cfg: c, getJobs: () => null }).find((x) => x.name === 'openfoam_reconstruct').execute({ casePath: dir, time: '0.1' }, {})
+  assert.equal(r.ok, false) // the mesh directories are deliberately empty
+  assert.match(r.command, /-allRegions/)
+  assert.deepEqual(r.regionNames, ['fluid', 'solid'])
+  assert.ok(Array.isArray(r.commands) && r.commands.length === 1)
+})
+
+test('without a regionSolvers block every region is reconstructed by name', async (t) => {
+  const c = foamCfg()
+  if (!c) return t.skip('no OpenFOAM installation to build the command')
+  const dir = makeMultiCase({ regionSolvers: false })
+  const r = await runTools({ cfg: c, getJobs: () => null }).find((x) => x.name === 'openfoam_reconstruct').execute({ casePath: dir, time: '0.1' }, {})
+  assert.equal(r.ok, false)
+  assert.match(r.command, /-region fluid/)
+  assert.doesNotMatch(r.command, /-allRegions/)
+})
+
+test('a region-first decomposed layout still finds its times', async () => {
+  // .com writes processorN/<region>/<time>; the time must not be read as a region.
+  const dir = makeMultiCase({ regionSolvers: false, regionFirst: true })
+  const r = await reconstruct().execute({ casePath: dir, time: '0.1' }, {})
+  assert.doesNotMatch(r.error, /no time directories/)
 })

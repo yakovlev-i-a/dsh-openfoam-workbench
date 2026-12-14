@@ -14,7 +14,7 @@ description: Generate diagnostic and publication figures from an OpenFOAM case �
 - probe/line traces or forceCoeffs history, if configured
 
 ## Key rule: what needs GL
-- **No GL needed**: residual history, probe/forceCoeffs/QoI history → `python3` + `matplotlib`/`numpy` on `log.<solver>` and `postProcessing/*`. Always available, even headless.
+- **No GL needed**: probe/forceCoeffs/QoI history → `openfoam_plot` on the `.dat`/`.csv` a function object wrote; a solver log's residual history → `openfoam_residual_series`. Both need no GL; `openfoam_plot` needs `python3` + `matplotlib` and writes the PNG, the script and the data together.
 - **Needs GL**: field contours, streamlines, mesh views → `openfoam_render` (pvpython). ParaView 6.x renders off-screen headless (no DISPLAY); legacy 5.x GLX builds need xvfb or an OSMesa/EGL build.
 - Fallback when GL is unavailable: `foamToVTK` the case and hand the VTK files to the user, or plot line/probe data with matplotlib.
 - **A quantity over many times is not a picture**: do not loop over times with
@@ -62,6 +62,26 @@ ParaView 5.x crashes headless at the X11 render window (`/opt` 6.x works), `Colo
 changed between 5.x and 6.x, and a script written to `/tmp` by one command is gone
 by the next. `openfoam_render` already picks a working backend and reports which.
 
+## A table is a plot, not a script
+
+When the data already exists as a table (`.dat` with a `# Time Cd Cl` header, or
+CSV), use `openfoam_plot` instead of writing another `plot_*.py`:
+
+- `series: [{path, x, y, label}]` overlays curves; `panels: [[0],[1]]` stacks them;
+  `axis: "right"` puts a second quantity on the right axis; `xscale`/`yscale: "log"`
+  and `title`/`xlabel`/`ylabel`/`panelTitles` cover the labels.
+- A column is addressed by name or 0-based index; the error lists the columns when
+  the name does not exist.
+- The PNG, a generic Agg script and the JSON data it read are written next to
+  `out_path`; with a workspace root it also records one `postprocessing/figures.md`
+  entry (`note` = shows, `caveat` = what it does not show). Pass `casePath` so
+  relative series paths resolve against the case.
+- Use `bash` + python3 only for what the tool does not model: annotations, arrows,
+  inset axes, or a non-table transform. Do not rebuild the header parser by hand.
+- Before plotting two curves as "the same", run `openfoam_compare_series`: it
+  interpolates both onto their shared x grid and returns RMS, bias, max|d|,
+  relative RMS and the peak shift, with a match/drift verdict at a threshold.
+
 ## Styling (publication quality)
 - horizontal colorbar: `position_y ≈ 0.05`, `height ≈ 0.04`, `width ≈ 0.5` — never vertical/default.
 - fonts: title ≥ 16, labels/ticks ≥ 14.
@@ -82,4 +102,4 @@ by the next. `openfoam_render` already picks a working backend and reports which
   wrong, or the region was not written — the tool says which, read the message.
 
 ## Tools
-`openfoam_render` (pvpython), `openfoam_residual_series`, `bash` + `python3` (matplotlib/numpy), `read_image` to judge the rendered PNGs.
+`openfoam_render` (pvpython), `openfoam_plot` (tables → PNG + `figures.md`), `openfoam_compare_series` (RMS/bias/peak shift), `openfoam_residual_series`, `openfoam_profile`, `openfoam_fo_series`, `bash` + `python3` only for a plot no tool covers, `read_image` to judge the rendered PNGs.

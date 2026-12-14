@@ -21,5 +21,7 @@ sub-dictionary (`functions`, `boundaryField`) is refused with an explicit error
 rather than half-edited: address a scalar inside it.
 `expect: "<current value>"` refuses a write on top of a value you did not see, and
 every applied change returns a `changeId` plus an `afterHash`;
-`openfoam_dict_undo` reverts it and refuses when the file changed after that edit.
+`openfoam_dict_undo` reverts it. A whole-file restore is refused when the file changed
+after that edit; if the addressed entry still holds the value the edit wrote, only that
+entry is reverted (three-way) and the later changes stay. A conflicting entry is refused.
 An appended key inherits its neighbours' indentation, so a block keeps its shape.

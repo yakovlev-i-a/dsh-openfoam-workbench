@@ -417,6 +417,13 @@ test('apply fails loudly when CORE.md is missing or empty', () => {
   }
 })
 
+test('the core prompt fences display math on its own lines', () => {
+  const text = readFileSync(new URL('../CORE.md', import.meta.url), 'utf8')
+  assert.match(text, /display blocks fenced with `\$\$` on\s+their own lines/)
+  assert.match(text, /An inline `\$\$\.\.\.\$\$`/)
+  assert.match(text, /use `\$\.\.\.\$` inside a sentence/)
+})
+
 test('the shipped CORE.md stays within the prompt budget and keeps the routing markers', () => {
   const text = readFileSync(new URL('../CORE.md', import.meta.url), 'utf8')
   assert.ok(Buffer.byteLength(text) <= 8192, `CORE.md grew to ${Buffer.byteLength(text)} bytes; keep the always-on prompt under 8 KB`)

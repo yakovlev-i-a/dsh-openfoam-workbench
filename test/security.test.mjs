@@ -1,7 +1,7 @@
 // Shell safety: paths and commands travel as argv, never as shell text.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOAM_LOG_SCRIPT, FOAM_RUN_SCRIPT, runFoam, splitCommandArgs, startSolverRun } from '../lib/runtime.js'
@@ -331,4 +331,24 @@ test('a solver built this session is allowed by the run gate, without extraComma
   registerBuiltExe('../evil')
   registerBuiltExe('foo;bar')
   assert.deepEqual(builtExeNames(), ['foamMultiRunLCCHT'])
+})
+
+test('a solver built into binDir is trusted by its absolute path', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofwb-trust-'))
+  const bin = join(root, 'dshBinDirProbe')
+  try {
+    writeFileSync(bin, '#!/bin/sh\n')
+    chmodSync(bin, 0o755)
+    registerBuiltExe('dshBinDirProbe', bin)
+    assert.ok(builtExeNames().includes(bin), 'the absolute path is in the trust set')
+    assert.equal(commandAllowed(bin, [], [], builtExeNames()).ok, true)
+    assert.equal(commandAllowed(`mpirun -np 2 ${bin} -parallel`, [], [], builtExeNames()).ok, true)
+    // A path that is not an executable file is not trusted.
+    const text = join(root, 'not-executable')
+    writeFileSync(text, 'x')
+    registerBuiltExe('notExecutable', text)
+    assert.equal(commandAllowed(text, [], [], builtExeNames()).ok, false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

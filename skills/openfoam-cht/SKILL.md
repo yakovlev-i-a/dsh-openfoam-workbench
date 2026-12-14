@@ -1,6 +1,6 @@
 ---
 name: openfoam-cht
-description: Set up, run and verify a multi-region conjugate-heat-transfer case (foamMultiRun / chtMultiRegionFoam) — regions, per-region dictionaries and checkMesh, MPI run, progress/ETA and per-region renders. Use when the case has regionSolvers in system/controlDict or constant/<region>/polyMesh.
+description: Set up, run and verify a multi-region conjugate-heat-transfer case (foamMultiRun / chtMultiRegionFoam) — regions, per-region dictionaries and checkMesh, interface patches, MPI run, progress/ETA and per-region renders. Use when the case has regionSolvers in system/controlDict or constant/<region>/polyMesh.
 ---
 
 # openfoam-cht
@@ -46,6 +46,10 @@ root: never conclude that the case is broken, switch to the region view.
   verdict from checkMesh itself (`Mesh OK.` / `Failed N mesh checks.`).
 - `checkMesh -allRegions` does not exist in OpenFOAM.org — one call per region is the only
   honest one; `openfoam_mesh_verify(casePath, region="solid")` narrows it.
+- `openfoam_interface_check` is the other half of the mesh verdict: it compares the
+  two sides of a CHT interface (face count, area, normals, centre gap) and says
+  `one-to-one` or `nearest` mapping. A 201-vs-200 face pair passes checkMesh on both
+  regions and only shows up later as a heat-flux error, so run this before the solver.
 - A failing region: read `logTail`, do not re-run the whole case.
 
 ## Step 3b — one mesh, several regions (building the case)

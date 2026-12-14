@@ -1,4 +1,135 @@
-## Unreleased
+## v0.9.67
+
+### Display maths must be fenced on its own lines
+
+A message that opened `$$` at the start of a line and closed it at the end of a
+formula line (`...,$$ где ...`) was parsed by the Web renderer as one unclosed
+math block; KaTeX failed and its fallback painted the rest of the message red.
+
+- The Language rule in `CORE.md` now requires both `$$` delimiters alone on
+  their own line and `$...$` for an inline formula inside a sentence.
+- A test guards the wording and the prompt stays under its 8 KB budget.
+
+### A CHT interface is checked on both sides at once
+
+`checkMesh` checks the fluid and the solid separately, so a 201-vs-200 face
+interface passes both and only appears later as a heat-flux error.
+
+- `openfoam_interface_check` reads both ASCII `polyMesh` patch surfaces, matches
+  faces by centre with a spatial grid (brute force for small patches), and reports
+  face counts, one-to-one vs nearest mapping, unmatched faces, max/mean/p95 gap,
+  normal dot, area ratio and a verdict.
+- The two-region case and the `<other>_to_<this>` patch pair are auto-detected; a
+  missing or ambiguous pair returns the available regions and patch names.
+- A default tolerance of half a mean A-face size accepts a non-conformal 1:2
+  interface but still reports it as `nearest`; a gap beyond the tolerance is
+  `incomplete` and fails. Same-direction normals and >1% area mismatch warn.
+- Tests: exact one-to-one, 1:2 mapping, strict-tolerance gap, same-direction
+  normals, auto-pairing and unknown patches.
+
+### Two histories compare in one call
+
+"Did the curve move?" was a fresh Python script per comparison. The new
+`openfoam_compare_series` reads two tables and answers numerically.
+
+- Both series are sorted and linearly interpolated onto the union of their x
+  values inside the shared range, so different write intervals are compared on
+  the same grid instead of an exact-time intersection.
+- Reports the point count, overlap, RMS, bias (`b - a`), maximum absolute
+  difference, RMS of `a`, relative RMS (`RMS(a-b) / RMS(a)`) and the shift of the
+  absolute peak, then a `match`/`drift` verdict at `threshold` (default 2%).
+- A non-overlapping range and a bad column are refused with the reason; the error
+  lists the available columns.
+- Tests: identical histories, a signed constant offset, different x grids,
+  peak shift, threshold behaviour, non-overlap and a bad column.
+
+### Undo survives a change elsewhere in the file
+
+`openfoam_dict_undo` refused on any `afterHash` mismatch. After a crash restart a
+later write to the same dictionary — even to an unrelated entry — made an earlier,
+still-applied edit impossible to undo, and its hint pointed at a `changes=` argument
+the tool does not take.
+
+- A mismatch still refuses a whole-file restore, but if the addressed entry still
+  reads the value that change wrote, only that entry is reverted on top of the
+  current file (`threeWay: true`); every later change is preserved.
+- A conflicting entry is refused with the current value in `conflict`, so the two
+  values are visible instead of a bare hash error.
+- A change that also edited an attached comment keeps the whole-file snapshot rule:
+  a snapshot cannot be merged, so it is refused when the file moved.
+- Tests: revert with a later top-level entry, remove an appended entry with a later
+  entry, refuse a conflicting value, and a plain undo still restores the entry.
+
+### A table becomes a recorded figure
+
+Every history or probe table in a workspace was plotted by a hand-written
+`plot_*.py`; each one parsed its own header and none of them recorded provenance.
+`openfoam_plot` closes that gap.
+
+- Reads OpenFOAM `.dat` (last `# Time Cd Cl` header) or CSV, addressing a column by
+  name or 0-based index; a header/data width mismatch or a non-numeric cell is an
+  error naming the line and column, not a silent shift.
+- Overlays series or stacks them in panels, with a left/right axis, log scales,
+  titles and axis labels; `panels` must cover every series exactly once.
+- Writes the PNG plus the generic matplotlib script and the JSON data it read, so
+  the figure is reproducible; with a workspace root it records one
+  `postprocessing/figures.md` entry with the PNG, script and data as its files.
+- Needs `python3` + `matplotlib` (not pandas); the error names which is missing.
+- Tests: parser shapes, a real PNG with its record, panels/right axis, unknown
+  column, non-PNG output and an uncovered series.
+
+### A dictionary edit cannot land outside its block
+
+`openfoam_dict_set` with `entry: "PIMPLE/maxCo"` and `append: true` on
+
+    PIMPLE
+    {}
+
+reported `ok: true` and wrote `maxCo 0.9;` after the closing brace, where the solver
+never sees it. The line-based sub-dictionary finder treated the `{}` line as the body
+start and looked for a closing brace on the next line; only `PIMPLE {}` on one line
+was special-cased.
+
+- A block whose opening and closing brace share a line now resolves as a one-line
+  block whatever the name/brace line layout, and the caller rewrites that line.
+- A `}` inside a `//` or `/* */` comment on the brace line no longer makes the block look closed.
+- Tests: `PIMPLE\n{}`, `PIMPLE\n{   }`, `PIMPLE\n{ a; }`, and the tool-level append.
+
+### A built solver can live outside the OpenFOAM tree
+
+`openfoam_solver_build` could only install an EXE where `FOAM_USER_APPBIN` pointed,
+and that directory is read-only on a system-wide OpenFOAM: the way through was a
+hand-sourced bash with `FOAM_USER_APPBIN=...`. `openfoam_run` then refused the binary
+because the name was not whitelisted and the custom directory is not on PATH.
+
+- `binDir` (absolute) overrides `FOAM_USER_APPBIN` for an EXE, symmetric with `libbin`.
+  The tool checks writability before wmake, creates the directory, and reports
+  `binDir`, `binary` and `installed`.
+- A successful build registers the absolute binary path (only a real, executable file)
+  as trusted for the session; `openfoam_run` and the async tool launch it by path.
+- `libbin` on an EXE and `binDir` on a LIB are refused with the right parameter named.
+- Verified by building a tiny EXE into a workspace `binDir`, smoke-testing it and
+  launching the same absolute path through `openfoam_run`.
+
+### A multi-region case reconstructs every region
+
+`openfoam_reconstruct` called `reconstructPar -time <t>` without `-allRegions`. In
+org 14 `setRegionNames.H` then selects only `region0`, so a CHT case either failed or
+came back incomplete. The time check also assumed `processor0/<time>`, while some
+decompositions use `processor0/<region>/<time>`.
+
+- Regions are read with `caseRegions`; `-allRegions` is passed when `regionSolvers`
+  (or `system/regionSolvers`) is present, otherwise each region is reconstructed by
+  name with `-region` — the `.com` layout and an implied region list both work.
+- Times are read from `processor0/<time>` or `processor0/<region>/<time>`.
+- Each region gets its own `checkMesh`; a static mesh is checked in
+  `constant/<region>/polyMesh` because `reconstructPar` writes `<t>/polyMesh` only
+  when the topology changed (AMR).
+- `toConstant` copies each region's reconstructed mesh into
+  `constant/<region>/polyMesh` with a `.bak`; a static mesh is a no-op instead of an
+  error.
+- Verified on `tutorials/multiRegion/CHT/coolingSphere` (4 ranks, one step): both
+  regions reconstructed, mesh OK (45000 + 3375 cells).
 
 ### A launch asks before it saturates the machine
 
@@ -186,8 +317,6 @@ in writing ("the workspace is `caseRoots[0]`").
   the workspace is the session's working directory, `caseRoots` is not the workspace.
 - The seam that carries both guards is now awaited (it resolves the session directory);
   a restricted context without the service still mounts, and the getter never throws.
-
-## v0.9.67
 
 ### The workspace layout is a frame, not a per-task improvisation
 

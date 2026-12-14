@@ -51,6 +51,11 @@
       "parameters": "852f363fe10f5781"
     },
     {
+      "name": "openfoam_compare_series",
+      "description": "a2b0b052a1eefc69",
+      "parameters": "089e2b1458a1607d"
+    },
+    {
       "name": "openfoam_compute_first_layer",
       "description": "836e39b3ada5909e",
       "parameters": "42755b2de130cbfb"
@@ -67,7 +72,7 @@
     },
     {
       "name": "openfoam_dict_undo",
-      "description": "33c845b3cae51b29",
+      "description": "826351e14039a444",
       "parameters": "2bc6fe6a167238bd"
     },
     {
@@ -146,6 +151,11 @@
       "parameters": "1f0326ac07d4c860"
     },
     {
+      "name": "openfoam_interface_check",
+      "description": "2d4aed0fa9eb8c75",
+      "parameters": "5f3c2745d97f3789"
+    },
+    {
       "name": "openfoam_learn_error_pattern",
       "description": "22fa5ccc5d3a8a95",
       "parameters": "66960b754dd6c3db"
@@ -201,6 +211,11 @@
       "parameters": "a96edcc6c97cfab3"
     },
     {
+      "name": "openfoam_plot",
+      "description": "bde066cc2094a647",
+      "parameters": "47f9f0dd2337a1e8"
+    },
+    {
       "name": "openfoam_profile",
       "description": "b46f4a1957d16216",
       "parameters": "1ce15f5aabfd3eb7"
@@ -222,8 +237,8 @@
     },
     {
       "name": "openfoam_reconstruct",
-      "description": "facb47a389ae5ee2",
-      "parameters": "7655b724bf74ac6e"
+      "description": "2769cbf8ba51f88f",
+      "parameters": "f07bb04c691294b6"
     },
     {
       "name": "openfoam_render",
@@ -237,7 +252,7 @@
     },
     {
       "name": "openfoam_run",
-      "description": "6d3cfece41602b8a",
+      "description": "e1f748dd57f1f5c7",
       "parameters": "6a6c9840e7ea9ddc"
     },
     {
@@ -252,7 +267,7 @@
     },
     {
       "name": "openfoam_run_solver_async",
-      "description": "6425e4e284d97742",
+      "description": "ff30b89e446a8c0a",
       "parameters": "cb713e93433714f8"
     },
     {
@@ -272,8 +287,8 @@
     },
     {
       "name": "openfoam_solver_build",
-      "description": "cf8b6f625f33cc3d",
-      "parameters": "8f817c6db3c4cb67"
+      "description": "b8f67d51e60b01ba",
+      "parameters": "6f477ec1b7fad2fc"
     },
     {
       "name": "openfoam_solver_inspect",
@@ -345,7 +360,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "5ac9e5222fb261c0"
+    "text": "28171f4a2db621d4"
   },
   "skills": [
     {
@@ -362,7 +377,7 @@
     },
     {
       "name": "openfoam-cht",
-      "description": "3f3ca6f904606428"
+      "description": "3daaf265bfaeaeb8"
     },
     {
       "name": "openfoam-code-modify",

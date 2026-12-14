@@ -33,6 +33,9 @@ run / run_async     -> mpirun -np N foamMultiRun (whitelisted launcher)
 solve_verify        -> t, steps, s/step, ETA, RUNNING | finished, no false divergence from the sigFpe banner
 run_watch           -> the same verdict, but blocks until the run leaves RUNNING/STALLED
 render              -> every mesh region (or region="fluid"), errors on an empty scene
+plot                -> .dat/.csv series, overlays/panels, left/right axis, PNG + script + data recorded
+compare_series      -> two histories on a common grid: RMS, bias, max|d|, relative RMS, peak shift
+interface_check     -> two CHT patch surfaces: face count, area, normals, gap, 1:1 vs mapping
 ```
 
 `mesh_verify` takes its verdict from what checkMesh prints (`Mesh OK.` /
