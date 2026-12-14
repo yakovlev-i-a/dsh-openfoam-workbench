@@ -1,3 +1,18 @@
+## v0.9.68
+
+### A usage tally for each storage path
+
+The cross-session usage counter was one process-wide object tied to the first
+`usage.json` it saw. With a clean home, the mount in one test initialised the
+profile's usage file; a later registry that passed its own temporary `usagePath`
+received the first store's counters instead of its file, and could miss tools
+that lived in the other tally.
+
+- The store is now a map keyed by `usagePath`: two profiles (or two mounts) in one
+  process read, count and flush their own file, and the exit hook flushes every
+  store it touched.
+- Regression test: two distinct usage files in one process keep separate counters.
+
 ## v0.9.67
 
 ### Display maths must be fenced on its own lines
