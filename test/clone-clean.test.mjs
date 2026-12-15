@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
+import { resetSessionCwd } from '../lib/runtime.js'
 
 function mount(cfg) {
   const tools = {}
@@ -141,4 +142,35 @@ test('mesh_verify without any input says what it needs, not "case not found"', a
   const r = await t.execute({})
   assert.equal(r.ok, false)
   assert.match(r.error, /casePath, polyMeshPath or log_path is required/)
+})
+
+
+test('a clone lands in the session workspace even when caseRoots points at another project', async () => {
+  const legacy = workspace()
+  const session = workspace()
+  const src = caseFixture(legacy.root, 'mother')
+  mkdirSync(join(session.root, 'cases'), { recursive: true })
+  const tools = {}
+  apply({
+    systemPrompt: { section() {} },
+    skills: { register() {} },
+    tools: { register(t) { tools[t.name] = t } },
+    on: () => {},
+    get: (name) => (name === 'workingDirectory' ? { ensure: async () => session.root } : undefined),
+  }, { caseRoots: [legacy.root], enforceWorkspaceLayout: 'off' })
+  const t = tools.openfoam_case_clone
+  const exec = { agent: { id: 'a' }, signal: undefined }
+  const abs = await t.execute({ src, dst: join(session.root, 'cases/absclone') }, exec)
+  assert.equal(abs.ok, true, abs.error)
+  assert.equal(abs.dst, join(session.root, 'cases/absclone'))
+  assert.ok(existsSync(join(abs.dst, 'system/controlDict')))
+  const rel = await t.execute({ src, dst: 'cases/relclone' }, exec)
+  assert.equal(rel.ok, true, rel.error)
+  assert.equal(rel.dst, join(session.root, 'cases/relclone'))
+  const bad = await t.execute({ src, dst: '/tmp/ofw-escape-session' }, exec)
+  assert.equal(bad.ok, false)
+  assert.match(bad.error, /outside every configured caseRoot/)
+  legacy.clean()
+  session.clean()
+  resetSessionCwd()
 })

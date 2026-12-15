@@ -1,3 +1,23 @@
+## v0.9.69
+
+### A clone lands in the session workspace, not only in caseRoots
+
+A session opened in `/media/yakovlev-i-a/retro-ssd/lc-cht-zhang-implementation`
+with the profile's `caseRoots` pinned to another project
+(`/media/yakovlev-i-a/adata-legend-512/openfoam-dev`). `inspect_case` and
+`checkMesh` accepted the workspace by absolute path, but `openfoam_case_clone`
+refused the destination as outside every configured caseRoot and forced a manual
+copy.
+
+- The allowed destination is now the session workspace plus every configured
+  caseRoot; a relative `dst` resolves against the session workspace (falling back
+  to `caseRoots[0]`). `openfoam_clone_tutorial` and `openfoam_clone_solver` use
+  the same base.
+- A destination outside both the session workspace and every caseRoot is still
+  refused, with the full allowed-root list in the message.
+- Test: a clone into (and relative to) a session workspace outside caseRoots
+  succeeds, while an unrelated path is refused.
+
 ## v0.9.68
 
 ### A usage tally for each storage path

@@ -18,7 +18,7 @@
     {
       "name": "openfoam_case_clone",
       "description": "9a3610d462c25fe0",
-      "parameters": "0ad09d516e9a532a"
+      "parameters": "a9c70c822e3a8d51"
     },
     {
       "name": "openfoam_case_record",
@@ -43,11 +43,11 @@
     {
       "name": "openfoam_clone_solver",
       "description": "62e2527bf0d75620",
-      "parameters": "66b97d39b0a1ae61"
+      "parameters": "23e4fdd387445904"
     },
     {
       "name": "openfoam_clone_tutorial",
-      "description": "fa8decf48c13d2b0",
+      "description": "c8b9fd46ded795ca",
       "parameters": "852f363fe10f5781"
     },
     {
