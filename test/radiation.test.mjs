@@ -112,6 +112,16 @@ test('specularRadiation is a com boundary, not an org one', () => {
   assert.deepEqual(checkRadiation(cc), [])
 })
 
+test('specularRadiation is only info when the case loads its own library', () => {
+  const c = orgCase(FVDOM, 'specularRadiation')
+  write(join(c, 'system/controlDict'), 'application foamRun;\nlibs ("libspecularRadiation.so");\n')
+  const out = checkRadiation(c)
+  assert.equal(out.length, 1)
+  assert.equal(out[0].rule, 'radiation-bc-not-in-this-flavour')
+  assert.equal(out[0].severity, 'info')
+  assert.match(out[0].detail, /controlDict/)
+})
+
 test('MarshakRadiation belongs to P1 and is refused for fvDOM', () => {
   const out = checkRadiation(orgCase(FVDOM, 'MarshakRadiation'))
   assert.equal(out.length, 1)

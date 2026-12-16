@@ -73,6 +73,21 @@ test('times: true also copies the numeric time directories and postProcessing', 
   ws.clean()
 })
 
+test('times: an array copies only the named times; .openfoam-changes never', async () => {
+  const ws = workspace()
+  const src = caseFixture(ws.root, 'mother')
+  mkdirSync(join(src, '1.0'), { recursive: true })
+  mkdirSync(join(src, '.openfoam-changes'), { recursive: true })
+  const r = await mount({ ...cwdOf(ws.root) }).openfoam_case_clone.execute({ src, dst: 'selected', times: ['0.5'] })
+  assert.equal(r.ok, true)
+  assert.ok(existsSync(join(ws.root, 'selected/0.5')))
+  assert.equal(existsSync(join(ws.root, 'selected/1.0')), false, 'a time not named is not copied')
+  assert.ok(existsSync(join(ws.root, 'selected/postProcessing')))
+  assert.equal(existsSync(join(ws.root, 'selected/.openfoam-changes')), false)
+  assert.deepEqual(r.times, ['0.5'])
+  ws.clean()
+})
+
 test('a clone refuses to leave the session workspace, to overwrite, or to nest inside the source', async () => {
   const ws = workspace()
   const src = caseFixture(ws.root, 'mother')

@@ -439,6 +439,29 @@ test('transient cases take non-orthogonal correctors from PIMPLE, not SIMPLE', (
   }
 })
 
+test('unknown patchField types become info when the case loads its own libraries', async () => {
+  const { checkBoundaryFields } = await import('../lib/of-engine.js')
+  const withLibs = makeCase({
+    'system/controlDict': 'application foamRun;\nlibs ("libspecularRadiation.so");\n',
+    '0/T': 'boundaryField { walls { type specularRadiation; value uniform 0; } }\ninternalField uniform 300;\n',
+  })
+  const noLibs = makeCase({
+    'system/controlDict': 'application foamRun;\n',
+    '0/T': 'boundaryField { walls { type specularRadiation; value uniform 0; } }\ninternalField uniform 300;\n',
+  })
+  try {
+    const a = checkBoundaryFields(withLibs).filter((x) => x.rule === 'unknown-bc-type')
+    assert.equal(a.length, 1)
+    assert.equal(a[0].severity, 'info')
+    assert.match(a[0].detail, /libspecularRadiation\.so/)
+    const b = checkBoundaryFields(noLibs).filter((x) => x.rule === 'unknown-bc-type')
+    assert.equal(b.length, 1)
+    assert.equal(b[0].severity, 'warn')
+  } finally {
+    for (const d of [withLibs, noLibs]) rmSync(d, { recursive: true, force: true })
+  }
+})
+
 test('unknown patchField types are reported, compressible:: variants are accepted', async () => {
   const { checkBoundaryFields } = await import('../lib/of-engine.js')
   const bad = makeCase({

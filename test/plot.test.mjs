@@ -210,3 +210,26 @@ test('openfoam_plot refuses a non-PNG output and a series missing from panels', 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('a case outside the workspace still records its figure in the session workspace', async (t) => {
+  const root = makeWorkspace()
+  const outside = mkdtempSync(join(tmpdir(), 'ofwb-plot-case-'))
+  writeFileSync(join(outside, 'series.dat'), '# Time T\n0 300\n1 350\n')
+  const tools = mount(root)
+  try {
+    const r = await tools.openfoam_plot.execute({
+      casePath: outside,
+      series: [{ path: 'series.dat', y: 'T' }],
+      out_path: join(root, 'postprocessing/from-case.png'),
+      note: 'a series kept beside the case, plotted into the session workspace.',
+    }, {})
+    if (noMatplotlib(r)) { t.skip(r.error); return }
+    assert.equal(r.ok, true, r.error + '\n' + (r.stderr || ''))
+    assert.ok(r.figureRecord, 'figures.md is written even when the case is outside the workspace')
+    const md = readFileSync(join(root, 'postprocessing/figures.md'), 'utf8')
+    assert.match(md, /from-case\.png/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  }
+})

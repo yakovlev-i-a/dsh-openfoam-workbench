@@ -1,5 +1,19 @@
 ## Unreleased
 
+### Field-report fixes: custom libraries, clone times, plot fallback
+
+- `openfoam_check`: a patch type no stock build knows is an **info** finding when
+  `system/controlDict` loads its own libraries (`libs`), because only the loader
+  can say which types they register; `specularRadiation` on an org case is
+  likewise info instead of a warning once the case loads its own library. Cases
+  without `libs` still get the warning/error.
+- `openfoam_case_clone`: `times` now accepts an array of time names
+  (`["0.2","0.4"]`) to copy chosen times; `postProcessing/` follows any time
+  selection; `.openfoam-changes` is never copied.
+- `openfoam_plot`: when the case is outside a marked workspace, figures are
+  recorded in the session workspace instead of stopping with "no workspace root
+  found".
+
 ### One base for relative paths: the session workspace (caseRoots removed)
 
 - `caseRoots` is gone. Relative paths (`casePath`, `root`, `dest`, `dst`, source
