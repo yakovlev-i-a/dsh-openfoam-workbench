@@ -233,3 +233,80 @@ test('a case outside the workspace still records its figure in the session works
     rmSync(outside, { recursive: true, force: true })
   }
 })
+
+test('a JSONL table is read like a CSV: one object per line becomes columns', async () => {
+  const { readSeriesFile } = await import('../lib/series.js')
+  const dir = mkdtempSync(join(tmpdir(), 'ofw-jsonl-'))
+  try {
+    const f = join(dir, 'history.jsonl')
+    writeFileSync(f, ['{"Time":0,"Tmax":300}','{"Time":0.1,"Tmax":410}','{"Time":0.2,"Tmax":520}'].join('\n') + '\n')
+    const r = readSeriesFile(f, { x: 'Time', y: 'Tmax' })
+    assert.equal(r.ok, true, r.error)
+    assert.deepEqual(r.x, [0, 0.1, 0.2])
+    assert.deepEqual(r.y, [300, 410, 520])
+    const bad = join(dir, 'bad.jsonl')
+    writeFileSync(bad, '{not json}\n')
+    assert.equal(readSeriesFile(bad, { x: 0, y: 1 }).ok, false)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('xlim/ylim, sharedX, vlines, markers and xRange/every reach the data and the figure', async (t) => {
+  const root = makeWorkspace()
+  writeFileSync(join(root, 'postprocessing/hist.jsonl'), [
+    '{"t":0,"T":300}', '{"t":0.1,"T":350}', '{"t":0.2,"T":400}', '{"t":0.3,"T":450}', '{"t":0.4,"T":500}', '{"t":0.5,"T":550}',
+  ].join('\n') + '\n')
+  const tools = mount(root)
+  try {
+    const r = await tools.openfoam_plot.execute({
+      series: [
+        { path: 'postprocessing/hist.jsonl', x: 't', y: 'T', marker: 'o', xRange: [0.1, 0.5], every: 2, label: 'T max' },
+        { path: 'postprocessing/cd.dat', x: 'Time', y: 'Cd', label: 'Cd' },
+      ],
+      panels: [[0], [1]],
+      sharedX: true,
+      xlim: [0, 0.5],
+      ylim: [300, 600],
+      vlines: [0.2, { x: 0.35, label: 'ignition', style: 'solid', color: 'red' }],
+      out_path: 'postprocessing/hist.png',
+      note: 'Tmax and Cd with two event lines.',
+    }, {})
+    if (noMatplotlib(r)) { t.skip(r.error); return }
+    assert.equal(r.ok, true, r.error + '\n' + (r.stderr || ''))
+    const data = JSON.parse(readFileSync(r.data, 'utf8'))
+    assert.deepEqual(data.xlim, [0, 0.5])
+    assert.deepEqual(data.ylim, [300, 600])
+    assert.equal(data.shared_x, true)
+    assert.equal(data.vlines.length, 2)
+    assert.equal(data.vlines[1].label, 'ignition')
+    assert.equal(data.vlines[1].linestyle, 'solid')
+    assert.equal(data.panels[0].series[0].marker, 'o')
+    // xRange [0.1,0.5] keeps 0.1..0.5, every 2 keeps 0.1, 0.3, 0.5
+    assert.deepEqual(data.panels[0].series[0].x, [0.1, 0.3, 0.5])
+    assert.equal(r.series[0].points, 3)
+    assert.deepEqual(r.series[0].filters, { xRange: [0.1, 0.5], every: 2 })
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('bad plot options are refused before drawing', async () => {
+  const root = makeWorkspace()
+  const tools = mount(root)
+  try {
+    const badArg = async (extra) => tools.openfoam_plot.execute({
+      series: [{ path: 'postprocessing/cd.dat', x: 'Time', y: 'Cd' }],
+      out_path: 'postprocessing/x.png',
+      ...extra,
+    }, {})
+    const lim = await badArg({ xlim: [1, 0] })
+    assert.equal(lim.ok, false)
+    assert.match(lim.error, /xlim must be \[lo, hi\]/)
+    const vl = await badArg({ vlines: ['not a number'] })
+    assert.equal(vl.ok, false)
+    assert.match(vl.error, /vlines entry/)
+    const rng = await tools.openfoam_plot.execute({
+      series: [{ path: 'postprocessing/cd.dat', x: 'Time', y: 'Cd', xRange: [0.9, 0.1] }],
+      out_path: 'postprocessing/x.png',
+    }, {})
+    assert.equal(rng.ok, false)
+    assert.match(rng.error, /xRange must be \[lo, hi\]/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

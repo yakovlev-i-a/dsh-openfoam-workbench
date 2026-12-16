@@ -1,5 +1,15 @@
 ## Unreleased
 
+### openfoam_plot: JSONL, event lines, limits, shared axis, subsets
+
+- `.jsonl` / `.ndjson` tables are read like a CSV (one JSON object per line);
+- `xlim`, `ylim`, `ylimRight`, `sharedX` (stacked panels share the x axis),
+  `vlines` (numbers or `{x, label?, color?, style?}` — ignition, dtC jump,
+  restart), per-series `marker`, `xRange: [lo, hi]` and `every: N`;
+- relative series/out paths without `casePath` resolve against the session
+  workspace (they used to resolve against the process cwd);
+- tests: plot.test.mjs (+3).
+
 ### Remote runs: sync, launch, watch, stop
 
 - New tools behind two gates — host in `remoteHosts` and `remoteControl`
