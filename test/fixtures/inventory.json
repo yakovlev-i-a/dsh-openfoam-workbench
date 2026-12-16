@@ -116,6 +116,11 @@
       "parameters": "740777fb1dfbf15b"
     },
     {
+      "name": "openfoam_field_edit",
+      "description": "a7cf083e1df8d335",
+      "parameters": "3d97eefd8d2e6001"
+    },
+    {
       "name": "openfoam_field_stats",
       "description": "001492de3ae042ff",
       "parameters": "83bc66070fc5dbe7"
@@ -390,7 +395,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "86892bdcdddf7c4f"
+    "text": "b9d3a8f779e29403"
   },
   "skills": [
     {

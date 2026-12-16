@@ -1,5 +1,16 @@
 ## Unreleased
 
+### openfoam_field_edit: per-component fields and patch boundary edits
+
+- New tool `openfoam_field_edit`: `action: "byComponent"` writes a nonuniform
+  internalField with one value per connected mesh component (cells joined by
+  interior faces, ordered by cell count largest first, each with its centroid —
+  the three-balls initialisation); `action: "uniform"` sets a uniform
+  internalField; `action: "patch"` changes one patch `type` and optional
+  `patchValue`, keeping every other entry of the block (a nonuniform value list,
+  Tnbr, kappaMethod). A `.bak` is kept and the edit is logged in cases/CASES.md.
+- Tool count 77 -> 78; tests: test/fieldedit.test.mjs (6).
+
 ### openfoam_plot: JSONL, event lines, limits, shared axis, subsets
 
 - `.jsonl` / `.ndjson` tables are read like a CSV (one JSON object per line);

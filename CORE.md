@@ -46,7 +46,7 @@ quote the measured number — a guess is not evidence.
   an offset profile (did it move?) -> openfoam_profile;
   whole PDF text -> openfoam_pdf_text; copy a case -> openfoam_case_clone;
   new mesh, old per-cell `0/` -> openfoam_fields_from_template;
-  composition / zones -> openfoam_set_fields;
+  composition / zones -> openfoam_set_fields; internalField / patch BC -> openfoam_field_edit;
   "does the case move fluid?" (deceptive clean run, 2D inlet across the empty
   axis) -> openfoam_flow_check; pictures -> openfoam_render + read_image (slice to
   see inside a body, bounds to read a seam).
