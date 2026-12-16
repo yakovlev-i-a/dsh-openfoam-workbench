@@ -94,7 +94,7 @@ and looks for ParaView in `/opt` and on `PATH`.
 
 Everything is editable from **Settings → Plugins → OpenFOAM Workbench → configure**
 once DSH has mounted the plugin (`lib/settings-schema.js` exports a native
-schemastery `Config`: `foamRoots`, `caseRoots`, `remoteHosts`, `paraviewPython`, `language`, `scaleAskAbove`,
+schemastery `Config`: `foamRoots`, `allowedReadRoots`, `remoteHosts`, `paraviewPython`, `language`, `scaleAskAbove`,
 `logTailBytes`, `writeMode`, `enforceToolRouting`, `enforceWorkspaceLayout`, `escalationAuthority`,
 `extraCommands`, …). A field appears there only if it is marked volatile — DSH
 commits a form save into the running reference and the plugin reads it on the
@@ -112,7 +112,7 @@ Prefer YAML, or discovery found the wrong path? Override in your **profile** pat
   config:
     foamRoots: { org: /opt/openfoam14, com: /usr/lib/openfoam/openfoam2606 }
     paraviewPython: /opt/paraview/bin/pvpython
-    caseRoots: [/path/to/cases]   # relative case paths resolve from cwd otherwise
+    allowedReadRoots: [/path/to/source-tree]  # extra roots for the read-only source tools
     language: ru                  # '' = OS locale, 'ru'/'en'/... or a name forces one
 ```
 
@@ -255,7 +255,7 @@ The long parts live in `docs/`, one page each — the README stays a map:
 
 | page | what is in it |
 |---|---|
-| [docs/conventions.md](./docs/conventions.md) | the `<case-dir-name>.foam` entry file, relative paths and `caseRoots`, the geometry-scale gate, 2D cases and the `empty` axis, multi-region (CHT) behaviour, custom `.so` libraries (`libPaths` / `env` / `libbin`) |
+| [docs/conventions.md](./docs/conventions.md) | the `<case-dir-name>.foam` entry file, relative paths and the session workspace, the geometry-scale gate, 2D cases and the `empty` axis, multi-region (CHT) behaviour, custom `.so` libraries (`libPaths` / `env` / `libbin`) |
 | [docs/write-policy.md](./docs/write-policy.md) | what each mutating tool does by default and why: previews for physics, approval for `libs`/`functions`, `changeId` + `undo` |
 | [docs/security.md](./docs/security.md) | what the gates do, what they do not cover, `enforceToolRouting`, and the audited `openfoam_escalate` path |
 | [docs/design.md](./docs/design.md) | **why** it is shaped this way: the fact/procedure/tool split, the limits and their reasons, state and what survives what, the release contract, the decision log |

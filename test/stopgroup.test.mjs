@@ -14,7 +14,11 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readRun, runSnapshot, stopRun } from '../lib/runtime.js'
+import { readRun, runSnapshot, stopRun, setSessionCwd} from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
 
@@ -50,7 +54,7 @@ function fakeRun({ status = 'running' } = {}) {
       2,
     ),
   )
-  const cfg = { caseRoots: [root], foamRoots: {}, defaultDistribution: 'org' }
+  const cfg = { ...cwdOf(root), foamRoots: {}, defaultDistribution: 'org' }
   return { cfg, root, log, child }
 }
 

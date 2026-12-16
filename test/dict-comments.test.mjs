@@ -8,6 +8,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { attachedComments } from '../lib/tools/case.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const DICT = `FoamFile { version 2.0; format ascii; class dictionary; object fvSolution; }
 // ************************************************************************* //
@@ -33,7 +38,7 @@ function mount(root, extra = {}) {
     tools: { register(t) { tools[t.name] = t } },
     on: () => {},
     get: () => undefined,
-  }, { caseRoots: [root], writeMode: 'apply', ...extra })
+  }, { ...cwdOf(root), writeMode: 'apply', ...extra })
   return tools
 }
 

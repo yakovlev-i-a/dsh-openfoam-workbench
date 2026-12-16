@@ -5,8 +5,12 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readLogTail, textOut } from '../lib/runtime.js'
+import { readLogTail, textOut, setSessionCwd} from '../lib/runtime.js'
 import { apply } from '../lib/index.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function bigLog(path, { steps = 20000, earlyError = true } = {}) {
   const lines = []
@@ -47,7 +51,7 @@ test('solve_verify watches a huge log through the tail without seeing stale erro
     const tools = {}
     apply(
       { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } },
-      { caseRoots: [dir], logTailBytes: 64 * 1024 },
+      { ...cwdOf(dir), logTailBytes: 64 * 1024 },
     )
     const v = await tools.openfoam_solve_verify.execute({ log_path: p })
     assert.equal(v.ok, true)

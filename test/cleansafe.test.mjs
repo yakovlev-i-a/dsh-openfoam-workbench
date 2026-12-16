@@ -7,6 +7,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync } from '
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import caseTools from '../lib/tools/case.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function caseWithRuns({ live = true, done = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ofw-runsafe-'))
@@ -27,7 +32,7 @@ function caseWithRuns({ live = true, done = true } = {}) {
   return { root, dir, runsDir }
 }
 
-const toolsFor = (root, approval) => caseTools({ cfg: { caseRoots: [root], defaultDistribution: 'org', language: 'ru' }, getApproval: () => approval })
+const toolsFor = (root, approval) => caseTools({ cfg: { ...cwdOf(root), defaultDistribution: 'org', language: 'ru' }, getApproval: () => approval })
 
 test('clean "runs" keeps the log of a live run and drops a finished one', async () => {
   const { root, dir, runsDir } = caseWithRuns()

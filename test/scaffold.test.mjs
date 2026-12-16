@@ -7,10 +7,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { classifyPatch, distributionKind } from '../lib/scaffold.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function registry(config = {}) {
   const tools = {}
-  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { caseRoots: [], ...config })
+  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { ...config })
   return tools
 }
 
@@ -45,7 +50,7 @@ test('org scaffold writes foamRun + incompressibleFluid and org constant files',
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-org-'))
   try {
     makeCase(root, 'caseA', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall']])
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'org' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'org' })
     const r = await tools.openfoam_case_scaffold.execute({ casePath: 'caseA', U: [2, 0, 0] })
     assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300))
     assert.equal(r.distribution, 'org')
@@ -82,7 +87,7 @@ test('com scaffold writes simpleFoam and com constant files', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-com-'))
   try {
     makeCase(root, 'caseB', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall']])
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'com' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'com' })
     const r = await tools.openfoam_case_scaffold.execute({ casePath: 'caseB' })
     assert.equal(r.ok, true)
     assert.equal(r.distribution, 'com')
@@ -103,7 +108,7 @@ test('2D empty patches, closed domains and PIMPLE are handled', async () => {
   try {
     makeCase(root, 'case2D', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall'], ['frontAndBack', 'empty']])
     makeCase(root, 'closed', [['inlet', 'patch'], ['walls', 'wall']])
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'org' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'org' })
 
     const r2d = await tools.openfoam_case_scaffold.execute({ casePath: 'case2D' })
     assert.equal(r2d.patches.find((p) => p.name === 'frontAndBack').role, 'empty')
@@ -127,7 +132,7 @@ test('existing dictionaries are skipped unless force is set', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-force-'))
   try {
     makeCase(root, 'caseC', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall']])
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'org' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'org' })
     const first = await tools.openfoam_case_scaffold.execute({ casePath: 'caseC' })
     assert.ok(first.created.includes('system/controlDict'))
     const second = await tools.openfoam_case_scaffold.execute({ casePath: 'caseC' })
@@ -145,7 +150,7 @@ test('turbulent requests are refused with a tutorial hint', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-turb-'))
   try {
     makeCase(root, 'caseT', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall']])
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const r = await tools.openfoam_case_scaffold.execute({ casePath: 'caseT', turbulence: 'kOmegaSST' })
     assert.equal(r.ok, false)
     assert.match(r.error, /laminar incompressible/)
@@ -158,7 +163,7 @@ test('turbulent requests are refused with a tutorial hint', async () => {
 test('a case without a directory is created', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-new-'))
   try {
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'org' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'org' })
     const r = await tools.openfoam_case_scaffold.execute({ casePath: 'brandNew', patches: ['inlet', 'outlet', 'walls'] })
     assert.equal(r.ok, true)
     assert.ok(existsSync(join(root, 'brandNew/system/controlDict')))
@@ -172,7 +177,7 @@ test('scaffold writes a compressible case when asked', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-fam-'))
   try {
     makeCase(root, 'caseF', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall']])
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'org' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'org' })
     const r = await tools.openfoam_case_scaffold.execute({ casePath: 'caseF', family: 'compressible' })
     assert.equal(r.ok, true, JSON.stringify(r).slice(0, 200))
     assert.equal(r.application, 'foamRun')
@@ -187,7 +192,7 @@ test('scaffold refuses an unknown family', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-fam2-'))
   try {
     makeCase(root, 'caseG', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall']])
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'org' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'org' })
     const r = await tools.openfoam_case_scaffold.execute({ casePath: 'caseG', family: 'multiphase' })
     assert.equal(r.ok, false)
     assert.match(r.error, /incompressible laminar or CHT cases/)
@@ -200,7 +205,7 @@ test('patch roles use the type when given and know sphere/airfoil names', async 
   const root = mkdtempSync(join(tmpdir(), 'ofwb-scaf-patch-'))
   try {
     makeCase(root, 'caseP', [['inlet', 'patch'], ['outlet', 'patch'], ['walls', 'wall']], { mesh: false })
-    const tools = registry({ caseRoots: [root], defaultDistribution: 'org' })
+    const tools = registry({ ...cwdOf(root), defaultDistribution: 'org' })
     const r = await tools.openfoam_case_scaffold.execute({
       casePath: 'caseP',
       patches: [{ name: 'inlet', type: 'patch' }, { name: 'outlet', type: 'patch' }, { name: 'sphere', type: 'wall' }],

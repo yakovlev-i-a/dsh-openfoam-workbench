@@ -6,6 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { firstFatalLine } from '../lib/of-engine.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function makeTree(root, files) {
   for (const [rel, body] of Object.entries(files)) {
@@ -18,7 +23,7 @@ function makeTree(root, files) {
 
 function registry(config = {}) {
   const tools = {}
-  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { caseRoots: [], ...config })
+  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { ...config })
   return tools
 }
 
@@ -37,7 +42,7 @@ test('0_orig is read like 0/ (fields, patches, restore)', async () => {
       '0_orig/U': 'boundaryField { inlet { type fixedValue; value uniform (1 0 0); } outlet { type zeroGradient; } }\n',
       '0_orig/p': 'boundaryField { inlet { type zeroGradient; } outlet { type fixedValue; value uniform 0; } }\n',
     })
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const inspect = await tools.openfoam_inspect_case.execute({ casePath: 'case0orig' })
     assert.deepEqual(inspect.fields.sort(), ['U', 'p'], 'inspect_case must read 0_orig/')
 
@@ -60,7 +65,7 @@ test('log tools accept path/log_path and explain a wrong name', async () => {
   try {
     const log = join(root, 'run.log')
     writeFileSync(log, 'Time = 0.1\nsolving for Ux, Initial residual = 0.01, Final residual = 1e-09, No Iterations 3\nTime = 0.2\nsolving for Ux, Initial residual = 1e-05, Final residual = 1e-10, No Iterations 2\nEnd\n')
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const viaPath = await tools.openfoam_residual_series.execute({ path: log })
     assert.equal(viaPath.ok, true)
     const viaLogPath = await tools.openfoam_residual_series.execute({ log_path: log })
@@ -87,7 +92,7 @@ test('mesh_verify on a case without polyMesh reports failed:true with the reason
   try {
     const caseDir = join(root, 'nomesh')
     makeTree(caseDir, { 'system/controlDict': 'application icoFoam;\n', 'system/fvSchemes': 'ddtSchemes { default Euler; }\n' })
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const env = await tools.openfoam_version_info.execute({})
     if (!env.ok) return // no OpenFOAM on this host
     const r = await tools.openfoam_mesh_verify.execute({ casePath: 'nomesh' })
@@ -137,7 +142,7 @@ test('steps counts the whole log while the window is reported separately', async
     }
     lines.push('End')
     writeFileSync(log, lines.join('\n') + '\n')
-    const tools = registry({ caseRoots: [root], logTailBytes: 4000 })
+    const tools = registry({ ...cwdOf(root), logTailBytes: 4000 })
     const progress = await tools.openfoam_solve_verify.execute({ log_path: log })
     assert.equal(progress.ok, true, JSON.stringify(progress).slice(0, 300))
     assert.equal(progress.logScan.truncated, true, 'the fixture must exceed the tail window')

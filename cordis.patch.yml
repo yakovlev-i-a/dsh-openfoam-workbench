@@ -10,7 +10,7 @@
 #   foamRoots: { org: /opt/openfoam14, com: /usr/lib/openfoam/openfoam2606 }
 #   defaultDistribution: org
 #   paraviewPython: /opt/paraview/bin/pvpython
-#   caseRoots: [/path/to/cases]
+#   allowedReadRoots: [/path/to/source-tree]   # extra read-only source roots
 #   language: ru            # '' follows the OS locale; 'ru'/'en'/... forces one
 - insert:
     - id: openfoam-workbench

@@ -8,7 +8,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { adoptLiveRuns } from '../lib/jobs-bridge.js'
-import { resetRunDirCache } from '../lib/runtime.js'
+import { resetRunDirCache, resetSessionCwd, setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const END = ['      Time = 0.1s', '      End', ''].join('\n')
 let seq = 0
@@ -63,7 +67,7 @@ function clean(env) {
 test('a run started by a previous host is adopted and settles as completed', async () => {
   const env = makeCase({ tail: END })
   const jobs = fakeJobs()
-  const res = adoptLiveRuns({ caseRoots: [env.root] }, jobs)
+  const res = adoptLiveRuns({ ...cwdOf(env.root) }, jobs)
   assert.equal(res.adopted.length, 1)
   assert.equal(res.adopted[0].id, env.ids[0])
   assert.equal(res.adopted[0].owner, 'agent-a')
@@ -82,7 +86,7 @@ test('a run started by a previous host is adopted and settles as completed', asy
 test('a record without an owner is skipped: there is nobody to notify', () => {
   const env = makeCase({ owner: null })
   const jobs = fakeJobs()
-  const res = adoptLiveRuns({ caseRoots: [env.root] }, jobs)
+  const res = adoptLiveRuns({ ...cwdOf(env.root) }, jobs)
   assert.equal(res.adopted.length, 0)
   assert.equal(jobs.specs.length, 0)
   assert.match(res.skipped[0].reason, /no owner/)
@@ -94,7 +98,7 @@ test('a run that ended while the host was down is adopted and reports it', async
   // case where nobody was listening. Adoption produces the missing notice.
   const env = makeCase({ pid: 0 })
   const jobs = fakeJobs()
-  const res = adoptLiveRuns({ caseRoots: [env.root] }, jobs)
+  const res = adoptLiveRuns({ ...cwdOf(env.root) }, jobs)
   assert.equal(res.adopted.length, 1)
   await tick()
   assert.equal(jobs.outcomes.length, 1)
@@ -105,7 +109,7 @@ test('a run that ended while the host was down is adopted and reports it', async
 test('a run whose process died without End is adopted and reports a failure', async () => {
   const env = makeCase({ pid: 0, tail: 'Time = 0.02s\nSegmentation fault\n' })
   const jobs = fakeJobs()
-  assert.equal(adoptLiveRuns({ caseRoots: [env.root] }, jobs).adopted.length, 1)
+  assert.equal(adoptLiveRuns({ ...cwdOf(env.root) }, jobs).adopted.length, 1)
   await tick()
   assert.equal(jobs.outcomes[0].status, 'failed')
   clean(env)
@@ -114,14 +118,14 @@ test('a run whose process died without End is adopted and reports a failure', as
 test('a finished record is left alone', () => {
   const env = makeCase({ status: 'success' })
   const jobs = fakeJobs()
-  assert.equal(adoptLiveRuns({ caseRoots: [env.root] }, jobs).adopted.length, 0)
+  assert.equal(adoptLiveRuns({ ...cwdOf(env.root) }, jobs).adopted.length, 0)
   clean(env)
 })
 
 test('adoption is capped, so a busy registry cannot flood the job list', () => {
   const env = makeCase({ n: 4 })
   const jobs = fakeJobs()
-  const res = adoptLiveRuns({ caseRoots: [env.root] }, jobs, { limit: 2 })
+  const res = adoptLiveRuns({ ...cwdOf(env.root) }, jobs, { limit: 2 })
   assert.equal(res.adopted.length, 2)
   assert.equal(jobs.specs.length, 2)
   clean(env)
@@ -138,7 +142,7 @@ test('mounting the plugin adopts a run left running by the previous host', async
     tools: { register() {} },
     on: () => {},
     get: (name) => (name === 'jobs' ? jobs : undefined),
-  }, { caseRoots: [env.root] })
+  }, { ...cwdOf(env.root) })
   await tick()
   assert.equal(jobs.specs.length, 1)
   assert.equal(jobs.specs[0].spec.owner, 'agent-a')
@@ -149,6 +153,33 @@ test('mounting the plugin adopts a run left running by the previous host', async
 
 test('without a jobs service adoption is a no-op', () => {
   const env = makeCase({})
-  assert.deepEqual(adoptLiveRuns({ caseRoots: [env.root] }, undefined), { adopted: [], skipped: [] })
+  assert.deepEqual(adoptLiveRuns({ ...cwdOf(env.root) }, undefined), { adopted: [], skipped: [] })
+  clean(env)
+})
+
+test('runs in the session workspace are adopted once the first tool call reports it', async () => {
+  const env = makeCase({ tail: END })
+  resetSessionCwd()
+  const tools = {}
+  const jobs = fakeJobs()
+  apply({
+    systemPrompt: { section() {} },
+    skills: { register() {} },
+    tools: { register(t) { tools[t.name] = t } },
+    on: () => {},
+    get: (name) => (name === 'jobs' ? jobs
+      : name === 'workingDirectory' ? { ensure: async () => env.root } : undefined),
+  }, { enforceWorkspaceLayout: 'off', enforceToolRouting: 'off', storageDir: join(env.root, 'storage') })
+  // The mount knew no session directory, so the record in env.root was not seen.
+  const before = JSON.parse(readFileSync(join(env.runs, env.ids[0] + '.json'), 'utf8'))
+  assert.equal(before.jobId, undefined)
+  assert.equal(jobs.specs.length, 0)
+  // The first tool call reports the session directory; adoption happens there.
+  await tools.openfoam_usage_report.execute({}, { agent: { id: 'a' } })
+  await tick()
+  assert.equal(jobs.specs.length, 1)
+  const after = JSON.parse(readFileSync(join(env.runs, env.ids[0] + '.json'), 'utf8'))
+  assert.ok(after.jobId)
+  assert.equal(after.status, 'success')
   clean(env)
 })

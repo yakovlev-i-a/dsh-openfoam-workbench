@@ -4,10 +4,14 @@ import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FOAM_LOG_SCRIPT, FOAM_RUN_SCRIPT, runFoam, splitCommandArgs, startSolverRun } from '../lib/runtime.js'
+import { FOAM_LOG_SCRIPT, FOAM_RUN_SCRIPT, runFoam, splitCommandArgs, startSolverRun, setSessionCwd} from '../lib/runtime.js'
 import { builtExeNames, commandAllowed, registerBuiltExe } from '../lib/of-case.js'
 import { apply } from '../lib/index.js'
 import { forgetExperience } from '../lib/explib.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function scratch() {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-sec-'))
@@ -69,7 +73,7 @@ test('the async registry spawns with the same static script', async () => {
   const dir = join(root, `run $(touch ${marker})`)
   mkdirSync(dir, { recursive: true })
   try {
-    const run = startSolverRun({ caseRoots: [root], runsDir: '' }, dir, ['/bin/true'], '/dev/null')
+    const run = startSolverRun({ ...cwdOf(root), runsDir: '' }, dir, ['/bin/true'], '/dev/null')
     assert.equal(run.command, '/bin/true')
     assert.deepEqual(run.argv, ['/bin/true'])
     // the spawn + log creation is asynchronous: poll instead of a fixed sleep
@@ -162,7 +166,7 @@ function toolsFor(root, approval) {
     tools: { register(t) { tools[t.name] = t } },
     get(name) { return name === 'approval' ? approval : undefined },
   }
-  apply(ctx, { caseRoots: [root] })
+  apply(ctx, { ...cwdOf(root) })
   return tools
 }
 

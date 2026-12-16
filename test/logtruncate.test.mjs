@@ -12,7 +12,11 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runSnapshot, startSolverRun } from '../lib/runtime.js'
+import { runSnapshot, startSolverRun, setSessionCwd} from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
 
@@ -21,7 +25,7 @@ test('a reused logName starts empty, so the previous End is gone', async () => {
   mkdirSync(join(dir, '.openfoam-runs'), { recursive: true })
   const log = join(dir, '.openfoam-runs', 'reused.log')
   writeFileSync(log, 'Time = 0.5\nEnd\n\nFinalising parallel run\n')
-  const cfg = { caseRoots: [dir], foamRoots: {}, defaultDistribution: 'org' }
+  const cfg = { ...cwdOf(dir), foamRoots: {}, defaultDistribution: 'org' }
 
   // `/bin/bash` as the "bashrc" sources to nothing, so this needs no OpenFOAM.
   const run = startSolverRun(cfg, dir, ['sleep', '5'], '/bin/bash', { logName: 'reused.log' })

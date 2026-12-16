@@ -6,6 +6,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function makeTree(root, files) {
   for (const [rel, body] of Object.entries(files)) {
@@ -22,7 +27,7 @@ function registry(config = {}) {
   const tools = {}
   apply(
     { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } },
-    { foamRoot: '', openfoamBash: '', caseRoots: [], ...config },
+    { foamRoot: '', openfoamBash: '', ...config },
   )
   return tools
 }
@@ -389,7 +394,7 @@ test('core prompt comes from CORE.md and reloads without a restart', async () =>
     const captured = []
     apply(
       { systemPrompt: { section: (s) => captured.push(s) }, skills: { register() {} }, tools: { register() {} } },
-      { caseRoots: [], corePath: file },
+      { corePath: file },
     )
     assert.equal(captured.length, 1)
     const section = captured[0]
@@ -409,9 +414,9 @@ test('apply fails loudly when CORE.md is missing or empty', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ofwb-core2-'))
   const ctx = { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register() {} } }
   try {
-    assert.throws(() => apply(ctx, { caseRoots: [], corePath: join(dir, 'nope.md') }), /CORE\.md is missing or empty/)
+    assert.throws(() => apply(ctx, { corePath: join(dir, 'nope.md') }), /CORE\.md is missing or empty/)
     writeFileSync(join(dir, 'CORE.md'), '   \n\n')
-    assert.throws(() => apply(ctx, { caseRoots: [], corePath: join(dir, 'CORE.md') }), /CORE\.md is missing or empty/)
+    assert.throws(() => apply(ctx, { corePath: join(dir, 'CORE.md') }), /CORE\.md is missing or empty/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -470,7 +475,7 @@ test('apply never reads an uninjected service property', () => {
       throw new Error(`cannot get property "${String(prop)}" without inject`)
     },
   })
-  apply(ctx, { caseRoots: [] })
+  apply(ctx, {  })
   assert.ok(tools.openfoam_dict_set, 'the tool set must mount')
   assert.ok(tools.openfoam_dict_undo)
 })

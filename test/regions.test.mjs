@@ -6,6 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkCase, checkPhysics } from '../lib/of-engine.js'
 import { apply } from '../lib/index.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function makeTree(root, files) {
   for (const [rel, body] of Object.entries(files)) {
@@ -63,7 +68,7 @@ test('the openfoam_check tool checks every region and accepts region=', async ()
   const dir = multiRegionCase()
   try {
     const tools = {}
-    apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { caseRoots: [dir], scaleAskAbove: 0 })
+    apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { ...cwdOf(dir), scaleAskAbove: 0 })
     const all = await tools.openfoam_check.execute({ casePath: dir })
     assert.deepEqual(all.regions, ['fluid', 'solid'])
     assert.ok(all.findings.some((f) => f.region === 'fluid' && f.rule === 'limiter-wide-open'))

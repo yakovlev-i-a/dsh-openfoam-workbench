@@ -8,6 +8,11 @@ import { join } from 'node:path'
 import { checkCase } from '../lib/of-engine.js'
 import caseTools from '../lib/tools/case.js'
 import { tmpCase } from './helpers/case-fixture.mjs'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const HEADER = 'FoamFile { version 2.0; format ascii; }\n'
 
@@ -57,7 +62,7 @@ test('a case with a mesh and an aligned inlet records no skip', () => {
 
 test('openfoam_check carries the skips and a note into its reply', async () => {
   const dir = bareCase()
-  const cfg = { caseRoots: [dir], defaultDistribution: 'org', foamRoots: { org: '/nonexistent/openfoam14' }, language: 'en', writeMode: 'impact' }
+  const cfg = { ...cwdOf(dir), defaultDistribution: 'org', foamRoots: { org: '/nonexistent/openfoam14' }, language: 'en', writeMode: 'impact' }
   const tool = caseTools({ cfg, getApproval: async () => ({ outcome: 'unavailable' }) }).find((t) => t.name === 'openfoam_check')
   const out = await tool.execute({ casePath: dir }, { agent: { id: 't' }, callId: 'c1' })
   assert.equal(out.ok, true)

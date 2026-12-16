@@ -8,6 +8,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { parseTable, resolveColumn } from '../lib/plotlib.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function mount(root) {
   const tools = {}
@@ -17,7 +22,7 @@ function mount(root) {
     tools: { register(t) { tools[t.name] = t } },
     on() {},
     get() { return undefined },
-  }, { caseRoots: [root] })
+  }, { ...cwdOf(root) })
   return tools
 }
 

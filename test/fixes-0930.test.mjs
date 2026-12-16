@@ -8,6 +8,11 @@ import { join } from 'node:path'
 import { checkRegionFieldPatches, patchCoverage } from '../lib/of-engine.js'
 import { progressFrom } from '../lib/of-case.js'
 import { apply } from '../lib/index.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const dict = (body) => 'FoamFile { version 2.0; class volScalarField; }\ninternalField uniform 300;\nboundaryField\n{\n' + body + '}\n'
 
@@ -87,7 +92,7 @@ test('find_tutorial matches tokens against controlDict content', async () => {
   make('multiphase/interFoam/damBreak', 'application interFoam;\n')
   apply(
     { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } },
-    { caseRoots: [root], foamRoots: { org: root }, defaultDistribution: 'org' },
+    { ...cwdOf(root), foamRoots: { org: root }, defaultDistribution: 'org' },
   )
   const hit = await tools.openfoam_find_tutorial.execute({ query: 'cht regionSolvers solid' })
   assert.equal(hit.ok, true)

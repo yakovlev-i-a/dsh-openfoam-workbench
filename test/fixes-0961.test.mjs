@@ -88,24 +88,30 @@ test('the geometry-scale gate stays quiet inside a tutorials tree', () => {
   assert.equal(inTutorialsTree('/srv/cases/tutorials-old/x'), false)
 })
 
-test('a clone may land under any configured case root, and nowhere else', async () => {
+test('a clone may land inside the session workspace, and nowhere else', async () => {
   const a = tmpCase({ 'system/controlDict': H, '0/p': 'x' })
-  const b = tmpCase({ 'keep.txt': 'x' })
-  const tools = envTools({
-    cfg: { caseRoots: [a, b], defaultDistribution: 'org', foamRoots: { org: '/opt/openfoam14' }, language: 'en' },
-  })
-  const clone = tools.find((t) => t.name === 'openfoam_case_clone')
-  const ok = await clone.execute({ src: a, dst: join(b, 'copy') }, {})
-  assert.equal(ok.ok, true, ok.error)
-  assert.equal(ok.dst, join(b, 'copy'))
-  const bad = await clone.execute({ src: a, dst: '/etc/ofw-should-not-exist' }, {})
-  assert.equal(bad.ok, false)
-  assert.match(bad.error, /outside every configured caseRoot/)
+  const ws = tmpCase({ 'keep.txt': 'x' })
+  const { setSessionCwd, resetSessionCwd } = await import('../lib/runtime.js')
+  setSessionCwd(ws)
+  try {
+    const tools = envTools({
+      cfg: { defaultDistribution: 'org', foamRoots: { org: '/opt/openfoam14' }, language: 'en' },
+    })
+    const clone = tools.find((t) => t.name === 'openfoam_case_clone')
+    const ok = await clone.execute({ src: a, dst: join(ws, 'copy') }, {})
+    assert.equal(ok.ok, true, ok.error)
+    assert.equal(ok.dst, join(ws, 'copy'))
+    const bad = await clone.execute({ src: a, dst: '/etc/ofw-should-not-exist' }, {})
+    assert.equal(bad.ok, false)
+    assert.match(bad.error, /outside the session workspace/)
+  } finally {
+    resetSessionCwd()
+  }
 })
 
 test('the patch-type tool previews, writes, and refuses a processor patch', async () => {
   const dir = tmpCase({ 'system/controlDict': H, 'constant/polyMesh/boundary': BOUNDARY })
-  const tools = caseTools({ cfg: { caseRoots: [dir], defaultDistribution: 'org', language: 'en' }, getApproval: () => undefined })
+  const tools = caseTools({ cfg: { defaultDistribution: 'org', language: 'en' }, getApproval: () => undefined })
   const tool = tools.find((t) => t.name === 'openfoam_patch_set_type')
 
   const preview = await tool.execute({ casePath: dir, patches: ['inlet'], type: 'wall' }, {})

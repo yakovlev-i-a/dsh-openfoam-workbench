@@ -44,7 +44,7 @@ function makeCfg() {
     foamRoots[found.key] = found.dir
     foamBashs[found.key] = join(found.dir, 'etc', 'bashrc')
   }
-  return { foamRoots, foamBashs, defaultDistribution: Object.keys(foamRoots)[0] || 'org', caseRoots: [ROOT], language: 'en', scaleAskAbove: 0.1 }
+  return { foamRoots, foamBashs, defaultDistribution: Object.keys(foamRoots)[0] || 'org', language: 'en', scaleAskAbove: 0.1 }
 }
 
 async function run(cfg, dist, argv, dir) {

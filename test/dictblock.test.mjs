@@ -11,6 +11,11 @@ import { apply } from '../lib/index.js'
 import {
   blockPath, checkBody, findBlock, listBlocks, removeBlock, scanBlocks, setBlock,
 } from '../lib/dictblock.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const CONTROL = [
   'application foamRun;',
@@ -34,7 +39,7 @@ function registry(config = {}, approval = undefined) {
     tools: { register(t) { tools[t.name] = t } },
     get(name) { return name === 'approval' ? approval : undefined },
   }
-  apply(ctx, { caseRoots: [], ...config })
+  apply(ctx, { ...config })
   return tools
 }
 
@@ -115,14 +120,14 @@ test('unbalanced or unterminated block text is refused, never written', () => {
 test('dict_set previews a critical block, applies it with approval, and undo restores it', async () => {
   const { root, dir } = makeCase()
   try {
-    const preview = registry({ caseRoots: [root], writeMode: 'preview' })
+    const preview = registry({ ...cwdOf(root), writeMode: 'preview' })
     const p = await preview.openfoam_dict_set.execute({ casePath: dir, file: 'controlDict', block: 'functions/probe', blockText: 'type probes;', dryRun: true }, EXEC)
     assert.equal(p.ok, true, JSON.stringify(p))
     assert.equal(p.applied, false)
     assert.equal(p.preview, true)
     assert.match(readFileSync(join(dir, 'system/controlDict'), 'utf8'), /functions\n\{\n\}/)
 
-    const tools = registry({ caseRoots: [root], writeMode: 'impact' }, ALLOW)
+    const tools = registry({ ...cwdOf(root), writeMode: 'impact' }, ALLOW)
     const created = await tools.openfoam_dict_set.execute({ casePath: dir, file: 'controlDict', block: 'functions/probe', blockText: 'type probes;\nfields (p U);', apply: true }, EXEC)
     assert.equal(created.ok, true, JSON.stringify(created))
     assert.equal(created.applied, true)
@@ -146,7 +151,7 @@ test('dict_set previews a critical block, applies it with approval, and undo res
 test('dict_set refuses mismatched block arguments and suggests existing blocks', async () => {
   const { root, dir } = makeCase()
   try {
-    const tools = registry({ caseRoots: [root], writeMode: 'apply' }, ALLOW)
+    const tools = registry({ ...cwdOf(root), writeMode: 'apply' }, ALLOW)
     const both = await tools.openfoam_dict_set.execute({ casePath: dir, file: 'controlDict', block: 'functions/x', entry: 'a', value: '1' }, EXEC)
     assert.equal(both.ok, false)
     assert.match(both.error, /block edit takes block\/blockText/)
@@ -166,7 +171,7 @@ test('dict_set refuses mismatched block arguments and suggests existing blocks',
 test('a batch can create several blocks and reports one changeId each', async () => {
   const { root, dir } = makeCase()
   try {
-    const tools = registry({ caseRoots: [root], writeMode: 'apply' }, ALLOW)
+    const tools = registry({ ...cwdOf(root), writeMode: 'apply' }, ALLOW)
     const out = await tools.openfoam_dict_set.execute({
       casePath: dir,
       file: 'controlDict',

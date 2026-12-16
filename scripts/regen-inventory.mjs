@@ -16,7 +16,7 @@ let section = null
 const skills = []
 apply(
   { systemPrompt: { section: (s) => { section = s } }, skills: { register: (s) => skills.push(s) }, tools: { register: (t) => { tools[t.name] = t } } },
-  { caseRoots: [] },
+  {},
 )
 const out = {
   tools: Object.keys(tools).sort().map((n) => ({ name: n, description: sha(String(tools[n].description || '')), parameters: sha(tools[n].parameters || {}) })),

@@ -6,6 +6,11 @@ import { apply } from '../lib/index.js'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function fakeCtx() {
   const tools = {}
@@ -90,7 +95,7 @@ test('wrapped execute records a failure and rethrows', async () => {
 
 test('every registered tool has a working output.render (incl. the image tools)', () => {
   const tools = []
-  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register: (t) => tools.push(t) } }, { caseRoots: [] })
+  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register: (t) => tools.push(t) } }, {  })
   assert.equal(tools.length, 73)
   const value = { ok: true, image: { id: 'x' }, a: { image: { id: 'a' } }, b: { image: { id: 'b' } }, findings: [], runs: [], metrics: {} }
   for (const tool of tools) {

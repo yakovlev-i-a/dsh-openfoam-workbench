@@ -383,7 +383,7 @@ test('client.js registers a settings card for the plugin configuration row', asy
     const form = {
       state: {
         status: 'ready',
-        value: { remoteHosts: ['amd2'], caseRoots: ['/tmp/cases'], language: 'ru', scaleAskAbove: 0.1 },
+        value: { remoteHosts: ['amd2'], allowedReadRoots: ['/tmp/src'], language: 'ru', scaleAskAbove: 0.1 },
         revision: 7,
         writable: true,
       },

@@ -8,6 +8,11 @@ import { tmpdir } from 'node:os'
 import { appendCaseEntry, appendRunEntry, journalCase, journaledCases } from '../lib/journal.js'
 import workspaceTools from '../lib/tools/workspace.js'
 import caseTools from '../lib/tools/case.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'ofw-jr-'))
@@ -56,7 +61,7 @@ test('a case outside cases/ is not journaled', () => {
 
 test('workspace_init seeds the journal and the audit flags an unjournaled case', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-jr-'))
-  const tools = () => workspaceTools({ cfg: { caseRoots: [root] } })
+  const tools = () => workspaceTools({ cfg: { ...cwdOf(root) } })
   await tools().find((t) => t.name === 'openfoam_workspace_init').execute({ mode: 'calculation' }, {})
   assert.ok(existsSync(join(root, 'cases', 'CASES.md')))
   mkdirSync(join(root, 'cases', 'silent', 'system'), { recursive: true })
@@ -67,7 +72,7 @@ test('workspace_init seeds the journal and the audit flags an unjournaled case',
 
 test('an applied dict_set lands in the journal, a preview does not', async () => {
   const root = workspace()
-  const set = caseTools({ cfg: { caseRoots: [root], language: 'ru' } }).find((t) => t.name === 'openfoam_dict_set')
+  const set = caseTools({ cfg: { ...cwdOf(root), language: 'ru' } }).find((t) => t.name === 'openfoam_dict_set')
   const preview = await set.execute({ casePath: 'cases/base', file: 'fvSchemes', entry: 'ddtSchemes/default', value: 'backward' }, {})
   assert.notEqual(preview.applied, true)
   assert.equal(existsSync(join(root, 'cases', 'CASES.md')), false)
@@ -103,7 +108,7 @@ test('a finished run appends one line and dedups by run id; a cluster run dedups
 
 test('openfoam_run_record writes a cluster run into the case section', async () => {
   const root = workspace()
-  const rec = workspaceTools({ cfg: { caseRoots: [root] } }).find((t) => t.name === 'openfoam_run_record')
+  const rec = workspaceTools({ cfg: { ...cwdOf(root) } }).find((t) => t.name === 'openfoam_run_record')
   const first = await rec.execute({ case_path: 'cases/base', status: 'failed', command: 'mpirun -np 16 foamMultiRun -parallel', site: 'slurm 6 nodes', time: '0.0', wall_s: 180 }, {})
   assert.equal(first.ok, true, JSON.stringify(first).slice(0, 200))
   assert.equal(first.appended, true)

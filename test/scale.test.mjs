@@ -6,6 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { ensureFoamFile, findFoamFile, caseBBox } from '../lib/of-case.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function makeTree(root, files) {
   for (const [rel, body] of Object.entries(files)) {
@@ -20,7 +25,7 @@ function points(mn, mx) {
 }
 function registry(config = {}) {
   const tools = {}
-  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { caseRoots: [], ...config })
+  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { ...config })
   return tools
 }
 
@@ -72,7 +77,7 @@ test('the geometry-scale payload is identical in every language', async () => {
     assert.equal(ru.needs_input.question, undefined, 'no user-facing prose belongs in the payload')
 
     // mesh_plan raises the same decision through the same payload
-    const planTools = registry({ scaleAskAbove: 0.1, language: 'ru', caseRoots: [join(dir, '..')] })
+    const planTools = registry({ scaleAskAbove: 0.1, language: 'ru', ...cwdOf(join(dir, '..')) })
     const stl = await planTools.openfoam_stl_generate.execute({ casePath: dir, name: 'big', shape: 'box', params: { lx: 5, ly: 2, lz: 1 } })
     assert.equal(stl.ok, true)
     const plan = await planTools.openfoam_mesh_plan.execute({
@@ -135,7 +140,7 @@ test('mesh_plan creates <case>.foam and asks about units for a metre-sized STL',
   const caseDir = join(dir, 'duct')
   mkdirSync(caseDir)
   try {
-    const tools = registry({ scaleAskAbove: 0.1, caseRoots: [dir] })
+    const tools = registry({ scaleAskAbove: 0.1, ...cwdOf(dir) })
     const big = await tools.openfoam_stl_generate.execute({ casePath: 'duct', name: 'big', shape: 'box', params: { lx: 5, ly: 2, lz: 1 } })
     assert.equal(big.ok, true)
     const plan = await tools.openfoam_mesh_plan.execute({
@@ -207,7 +212,7 @@ test('mesh_plan writes a runnable snappy dict and a placeholder controlDict', as
   const caseDir = join(root, 'box')
   mkdirSync(caseDir)
   try {
-    const tools = registry({ scaleAskAbove: 0, caseRoots: [root] })
+    const tools = registry({ scaleAskAbove: 0, ...cwdOf(root) })
     const stl = await tools.openfoam_stl_generate.execute({ casePath: 'box', name: 'ball', shape: 'sphere', params: { r: 0.02, segments: 32, rings: 16 } })
     assert.equal(stl.ok, true)
     const plan = await tools.openfoam_mesh_plan.execute({
@@ -254,17 +259,17 @@ test('mesh_plan dictionaries follow the capabilities (features dict, scale keywo
       target_cell_size: 0.01,
       location_in_mesh: [-0.045, 0, 0],
     }
-    const org = planMesh({ caseRoots: [root] }, args, versionCaps('org', '14'))
+    const org = planMesh({ ...cwdOf(root) }, args, versionCaps('org', '14'))
     assert.equal(org.featureDictName, 'surfaceFeaturesDict')
     assert.match(org.featureDict, /surfaces \("s.stl"\);/)
     assert.match(org.blockMeshDict, /scale 1;/)
     assert.match(org.snappyHexMeshDict, /errorReduction/)
 
-    const com = planMesh({ caseRoots: [root] }, args, versionCaps('com', 'v2606'))
+    const com = planMesh({ ...cwdOf(root) }, args, versionCaps('com', 'v2606'))
     assert.equal(com.featureDictName, 'surfaceFeatureExtractDict')
     assert.match(com.featureDict, /extractionMethod extractFromSurface;/)
 
-    const old = planMesh({ caseRoots: [root] }, args, versionCaps('org', '9'))
+    const old = planMesh({ ...cwdOf(root) }, args, versionCaps('org', '9'))
     assert.match(old.blockMeshDict, /convertToMeters 1;/)
   } finally {
     rmSync(root, { recursive: true, force: true })

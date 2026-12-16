@@ -6,10 +6,14 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULTS } from '../lib/runtime.js'
+import { DEFAULTS, setSessionCwd} from '../lib/runtime.js'
 import { discoverFoamRoots } from '../lib/discover.js'
 import { commandAllowed } from '../lib/of-case.js'
 import runTools from '../lib/tools/run.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function makeCase({ procTimes = ['0.1'], makeProcessor = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-recon-'))
@@ -22,7 +26,7 @@ function makeCase({ procTimes = ['0.1'], makeProcessor = true } = {}) {
   return caseDir
 }
 
-const cfg = { ...DEFAULTS, caseRoots: [] }
+const cfg = { ...DEFAULTS }
 const toolsOf = () => runTools({ cfg, getJobs: () => null })
 const reconstruct = () => toolsOf().find((t) => t.name === 'openfoam_reconstruct')
 const run = () => toolsOf().find((t) => t.name === 'openfoam_run')
@@ -60,7 +64,7 @@ function foamCfg(want = null) {
     ? Object.keys(foamRoots).find((k) => k.startsWith(want))
     : (Object.keys(foamRoots).find((k) => k.startsWith('org')) || Object.keys(foamRoots)[0])
   if (!key) return null
-  return { ...DEFAULTS, caseRoots: [], foamRoots, defaultDistribution: key }
+  return { ...DEFAULTS, foamRoots, defaultDistribution: key }
 }
 
 test('reconstruct refuses a case that was never decomposed', async () => {

@@ -70,9 +70,9 @@ quote the measured number — a guess is not evidence.
   the turn: the harness job's End wakes you. Never poll a run on a timer.
 
 ## Workspace layout
-The workspace is the directory the session is working in — the `pwd` DSH reports, not
-the profile's `caseRoots[0]` (`caseRoots` only resolves relative paths when DSH reports
-no directory; if they differ, `pwd` wins and every relative path follows it). On a fresh
+The workspace is the directory the session is working in — the `pwd` DSH reports; it
+is the only base for relative paths (a host that reports no directory falls back to the
+process cwd). On a fresh
 or ambiguous workspace call `openfoam_workspace_init` first: it writes the fixed
 layout and records the task mode, so the next session reads it instead of inventing
 one. Everything runnable lives in `cases/` — one level, `cases/<name>` is always a case

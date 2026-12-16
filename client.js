@@ -243,7 +243,7 @@ window.__ModuleLoader__.load({
     // choice:<a,b,c>. Every key must be a volatile field of the Config schema.
     const CONFIG_ROWS = [
       ['remoteHosts', 'Remote SSH hosts', 'list', 'Hosts allowed for openfoam_remote_probe (exact host, user@host or site name). Empty = no remote SSH calls.'],
-      ['caseRoots', 'Case roots', 'list', 'Directories searched for cases. A relative casePath resolves against the first entry. Empty = the working directory.'],
+      ['allowedReadRoots', 'Extra read roots', 'list', 'Extra directories the read-only source tools may look in besides the session workspace (absolute paths).'],
       ['language', 'Reply language', 'text', "Empty follows the OS locale; 'ru', 'en' or a language name forces one."],
       ['writeMode', 'Dictionary write mode', 'choice:impact,apply,preview', 'impact: output keys apply, physics keys preview; apply: always write; preview: preview only.'],
       ['enforceToolRouting', 'Tool routing guard', 'choice:off,warn,deny,strict', 'Watch direct edits of case dictionaries; strict refuses unless an escalation token covers the target.'],

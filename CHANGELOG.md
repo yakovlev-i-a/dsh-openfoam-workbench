@@ -1,5 +1,18 @@
 ## Unreleased
 
+### One base for relative paths: the session workspace (caseRoots removed)
+
+- `caseRoots` is gone. Relative paths (`casePath`, `root`, `dest`, `dst`, source
+  `root="workspace"`, run registry scan) resolve against the **session
+  workspace** — the directory DSH reports (`workingDirectory`), with the process
+  cwd only as the fallback when the host reports none.
+- `allowedReadRoots` is the one config left: extra directories the read-only
+  source tools may look in besides the session workspace.
+- Adoption and reconciliation of live runs are deferred to the first tool call
+  that learns the session directory when DSH does not report it at mount.
+- Hints, the settings schema, the Settings form and the docs say the same thing:
+  the session workspace is the base, `allowedReadRoots` is the only extra root.
+
 ### Settings form for the plugin configuration
 
 - DSH shows a plugin's Settings form only for **volatile** Config fields, and only

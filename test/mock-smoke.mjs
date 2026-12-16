@@ -4,6 +4,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../lib/index.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const tmp = join(here, '.tmp')
@@ -16,7 +21,7 @@ const CASES = process.env.CASES || '/media/yakovlev-i-a/adata-legend-512/openfoa
 const tools = {}
 apply(
   { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(d) { tools[d.name] = d } } },
-  { foamRoot: FOAM, openfoamBash: join(FOAM, 'etc/bashrc'), caseRoots: [CASES], experienceDir: join(here, '.tmp', 'experience') },
+  { foamRoot: FOAM, openfoamBash: join(FOAM, 'etc/bashrc'), ...cwdOf(CASES), experienceDir: join(here, '.tmp', 'experience') },
 )
 
 const run = async (name, args) => ({ name, ...(await tools[name].execute(args)) })

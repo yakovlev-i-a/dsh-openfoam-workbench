@@ -6,7 +6,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
-import { resetSessionCwd } from '../lib/runtime.js'
+import { resetSessionCwd, setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function mount(cfg) {
   const tools = {}
@@ -45,7 +49,7 @@ function workspace() {
 test('a clone carries the dictionaries and fields, not the run artefacts', async () => {
   const ws = workspace()
   const src = caseFixture(ws.root, 'mother')
-  const t = mount({ caseRoots: [ws.root] }).openfoam_case_clone
+  const t = mount({ ...cwdOf(ws.root) }).openfoam_case_clone
   const r = await t.execute({ src, dst: 'child' })
   assert.equal(r.ok, true)
   const dst = join(ws.root, 'child')
@@ -61,7 +65,7 @@ test('a clone carries the dictionaries and fields, not the run artefacts', async
 test('times: true also copies the numeric time directories and postProcessing', async () => {
   const ws = workspace()
   const src = caseFixture(ws.root, 'mother')
-  const r = await mount({ caseRoots: [ws.root] }).openfoam_case_clone.execute({ src, dst: 'withtimes', times: true })
+  const r = await mount({ ...cwdOf(ws.root) }).openfoam_case_clone.execute({ src, dst: 'withtimes', times: true })
   assert.equal(r.ok, true)
   assert.ok(existsSync(join(ws.root, 'withtimes/0.5')))
   assert.ok(existsSync(join(ws.root, 'withtimes/postProcessing')))
@@ -69,15 +73,15 @@ test('times: true also copies the numeric time directories and postProcessing', 
   ws.clean()
 })
 
-test('a clone refuses to leave caseRoots, to overwrite, or to nest inside the source', async () => {
+test('a clone refuses to leave the session workspace, to overwrite, or to nest inside the source', async () => {
   const ws = workspace()
   const src = caseFixture(ws.root, 'mother')
-  const t = mount({ caseRoots: [ws.root] }).openfoam_case_clone
+  const t = mount({ ...cwdOf(ws.root) }).openfoam_case_clone
   const outside = await t.execute({ src, dst: '/tmp/ofw-escape' })
   assert.equal(outside.ok, false)
   // The message has to name the destination that was refused, not only the root
   // it should have been inside: the reader is looking for a path to fix.
-  assert.match(outside.error, /outside every configured caseRoot/)
+  assert.match(outside.error, /outside the session workspace/)
   assert.match(outside.error, /\/tmp\/ofw-escape/)
   await t.execute({ src, dst: 'child' })
   const again = await t.execute({ src, dst: 'child' })
@@ -93,7 +97,7 @@ test('a list of cases is cleaned in one call with a per-case verdict', async () 
   const ws = workspace()
   caseFixture(ws.root, 'a')
   caseFixture(ws.root, 'b')
-  const t = mount({ caseRoots: [ws.root] }).openfoam_clean
+  const t = mount({ ...cwdOf(ws.root) }).openfoam_clean
   const r = await t.execute({ cases: ['a', 'b', 'missing'], what: ['logs', 'processorDirs'] })
   assert.equal(r.ok, true)
   assert.equal(r.dryRun, true)
@@ -109,7 +113,7 @@ test('a list of cases is cleaned in one call with a per-case verdict', async () 
 
 test('a missing casePath and cases is refused with a readable message', async () => {
   const ws = workspace()
-  const r = await mount({ caseRoots: [ws.root] }).openfoam_clean.execute({})
+  const r = await mount({ ...cwdOf(ws.root) }).openfoam_clean.execute({})
   assert.equal(r.ok, false)
   assert.match(r.error, /casePath or cases is required/)
   ws.clean()
@@ -119,7 +123,7 @@ test('mesh_verify judges a bare polyMesh directory through a temporary skeleton'
   const ws = workspace()
   const src = caseFixture(ws.root, 'gen')
   const meshDir = join(src, 'constant/polyMesh')
-  const tool = mount({ caseRoots: [ws.root] }).openfoam_mesh_verify
+  const tool = mount({ ...cwdOf(ws.root) }).openfoam_mesh_verify
   const r = await tool.execute({ polyMeshPath: meshDir })
   if (r.ok === false && /bashrc\/foamRoot not configured/.test(String(r.error))) {
     t.skip('no OpenFOAM on this machine')
@@ -138,17 +142,17 @@ test('mesh_verify judges a bare polyMesh directory through a temporary skeleton'
 })
 
 test('mesh_verify without any input says what it needs, not "case not found"', async () => {
-  const t = mount({ caseRoots: [process.cwd()] }).openfoam_mesh_verify
+  const t = mount({ ...cwdOf(process.cwd()) }).openfoam_mesh_verify
   const r = await t.execute({})
   assert.equal(r.ok, false)
   assert.match(r.error, /casePath, polyMeshPath or log_path is required/)
 })
 
 
-test('a clone lands in the session workspace even when caseRoots points at another project', async () => {
-  const legacy = workspace()
+test('a clone lands in the session workspace DSH reports, even when a previous session directory differs', async () => {
+  const donor = workspace()
   const session = workspace()
-  const src = caseFixture(legacy.root, 'mother')
+  const src = caseFixture(donor.root, 'mother')
   mkdirSync(join(session.root, 'cases'), { recursive: true })
   const tools = {}
   apply({
@@ -157,7 +161,7 @@ test('a clone lands in the session workspace even when caseRoots points at anoth
     tools: { register(t) { tools[t.name] = t } },
     on: () => {},
     get: (name) => (name === 'workingDirectory' ? { ensure: async () => session.root } : undefined),
-  }, { caseRoots: [legacy.root], enforceWorkspaceLayout: 'off' })
+  }, { ...cwdOf(donor.root), enforceWorkspaceLayout: 'off' })
   const t = tools.openfoam_case_clone
   const exec = { agent: { id: 'a' }, signal: undefined }
   const abs = await t.execute({ src, dst: join(session.root, 'cases/absclone') }, exec)
@@ -169,8 +173,8 @@ test('a clone lands in the session workspace even when caseRoots points at anoth
   assert.equal(rel.dst, join(session.root, 'cases/relclone'))
   const bad = await t.execute({ src, dst: '/tmp/ofw-escape-session' }, exec)
   assert.equal(bad.ok, false)
-  assert.match(bad.error, /outside every configured caseRoot/)
-  legacy.clean()
+  assert.match(bad.error, /outside the session workspace/)
+  donor.clean()
   session.clean()
   resetSessionCwd()
 })

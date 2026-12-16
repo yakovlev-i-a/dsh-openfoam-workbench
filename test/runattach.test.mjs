@@ -7,7 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
-import { resetSessionCwd } from '../lib/runtime.js'
+import { resetSessionCwd, setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function mount(session, legacy, extra = {}) {
   const tools = {}
@@ -17,7 +21,7 @@ function mount(session, legacy, extra = {}) {
     tools: { register(t) { tools[t.name] = t } },
     on: () => {},
     get: (name) => (name === 'workingDirectory' ? { ensure: async () => session } : undefined),
-  }, { caseRoots: [legacy], enforceWorkspaceLayout: 'off', ...extra })
+  }, { ...cwdOf(legacy), enforceWorkspaceLayout: 'off', ...extra })
   return { tools, exec: { agent: { id: 'a' }, signal: undefined } }
 }
 
@@ -28,7 +32,7 @@ function caseFixture(root) {
   return dir
 }
 
-test('openfoam_run_attach registers a remote run as unverified and run_list finds it outside caseRoots', async () => {
+test('openfoam_run_attach registers a remote run as unverified and run_list finds it outside the session workspace', async () => {
   const session = mkdtempSync(join(tmpdir(), 'ofw-attach-session-'))
   const legacy = mkdtempSync(join(tmpdir(), 'ofw-attach-legacy-'))
   try {

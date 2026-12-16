@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { classifyToolCall, evaluateToolCall, resetRoutingReport, routingReport } from '../lib/routing-guard.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 test('direct writes to case dictionaries are detected', () => {
   const hits = [
@@ -50,7 +55,7 @@ test('apply registers a pre-execute hook that honours enforceToolRouting', async
   const { apply } = await import('../lib/index.js')
   for (const [mode, expected] of [['deny', 'deny'], ['warn', 'allow'], ['off', 'allow']]) {
     const listeners = []
-    apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register() {} }, on: (e, f) => listeners.push([e, f]), get: () => undefined }, { caseRoots: [], enforceToolRouting: mode, enforceWorkspaceLayout: 'off' })
+    apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register() {} }, on: (e, f) => listeners.push([e, f]), get: () => undefined }, { enforceToolRouting: mode, enforceWorkspaceLayout: 'off' })
     const hook = listeners.find(([e]) => e === 'tools/pre-execute')
     if (mode === 'off') {
       assert.equal(hook, undefined, 'off installs no listener')
@@ -166,7 +171,7 @@ test('in warn mode the note reaches the result instead of nowhere', async () => 
     tools: { register() {} },
     on: (e, f) => { if (e === 'tools/pre-execute') hook = f },
     get: () => undefined,
-  }, { caseRoots: [], enforceWorkspaceLayout: 'off' })
+  }, { enforceWorkspaceLayout: 'off' })
   const out = await hook({ toolName: 'bash', args: { command: 'rm -rf 0.5' } }, () => ({ kind: 'allow', note: 'done' }))
   assert.equal(out.kind, 'allow')
   assert.match(String(out.routingWarning || ''), /openfoam_clean|case directory/)

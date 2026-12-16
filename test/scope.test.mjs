@@ -8,12 +8,19 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { apply } from '../lib/index.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function harness(roots, foamRoot = '/opt/openfoam14') {
   const tools = {}
+  // The workspace scope is the session directory: the first root stands in for it.
+  if (roots && roots.length) setSessionCwd(roots[0])
   apply(
     { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register: (t) => (tools[t.name] = t) }, get: () => undefined, on: () => {} },
-    { caseRoots: roots, foamRoots: { org: foamRoot }, defaultDistribution: 'org' },
+    { foamRoots: { org: foamRoot }, defaultDistribution: 'org' },
   )
   return (name, args) => tools[name].execute(args, {})
 }

@@ -32,7 +32,7 @@ openfoam_find_source(query: "kinetic", kind: "solver", root: "workspace")
 
 The default (`root: "install"`, or omitted) stays the OpenFOAM tree, so the two
 scopes never mix silently. A path outside a configured root is refused — the
-workspace scope is `caseRoots`, not the whole disk.
+workspace scope is the session workspace plus `allowedReadRoots`, not the whole disk.
 
 ## Step 2 — inspect before editing
 

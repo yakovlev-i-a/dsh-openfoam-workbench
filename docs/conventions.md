@@ -11,10 +11,11 @@ the prompt.
   a render helper an older build wrote into the case directory.
 - **Relative paths** — a relative `casePath` resolves against the session
   workspace (the working directory DSH reports for the session); only when DSH
-  reports no directory does it fall back to the first `caseRoots` entry. Absolute
-  paths always work, and `caseRoots` entries are also searched for runs and used
-  as containment roots. Run records and logs live in `<case>/.openfoam-runs`
-  unless `runsDir` pins a directory.
+  reports no directory does it fall back to the process cwd. Absolute paths always
+  work. There is no configured case-root list: the workspace is the one tree the
+  plugin searches and writes in, and a case elsewhere is addressed by an absolute
+  `casePath`. Run records and logs live in `<case>/.openfoam-runs` unless
+  `runsDir` pins a directory.
 - **Geometry-scale gate** — `mesh_plan` and `check` compare the bounding box with
   `scaleAskAbove` (default `0.1` m). Above it the result carries a
   language-neutral `needs_input` payload (`{kind, ask, data, options: [{id,
@@ -96,7 +97,7 @@ uniform sample line `type lineUniform` (v13 and earlier: `type uniform`).
 ## Copying and cleaning a series
 
 `openfoam_case_clone` duplicates a case — the mother of a series, a reference
-run, a colleague's case — from anywhere readable into the session workspace (or the first `caseRoots` entry when DSH reports none), carrying
+run, a colleague's case — from anywhere readable into the session workspace (the process cwd when DSH reports none), carrying
 `0/`, `constant/` and `system/` and never `processor*`, `.openfoam-runs`, `VTK`
 or logs; `times: true` adds the numeric time directories and `postProcessing/`.
 `openfoam_clean` takes `cases: [...]` for the whole series: one dry run, one
@@ -311,7 +312,7 @@ Two more facts a check cannot decide, so they live here:
 `openfoam_read_source`, `openfoam_source_search`, `openfoam_find_source`,
 `openfoam_source_diff` and `openfoam_call_graph` default to the OpenFOAM installation. A library or solver you are developing lives in your
 workspace, and those tools reach it with `root: "workspace"` (the configured
-`caseRoots`) — or with `root: "<path>"` when the path lies inside a configured root.
+the session workspace, plus `allowedReadRoots`) — or with `root: "<path>"` when the path lies inside one of those roots.
 Anything else is refused, because a read tool that accepts any absolute path is an
 exfiltration surface rather than a convenience. The install scope keeps its own
 resolver: it tries the install root before `src/`, which is why
@@ -538,7 +539,7 @@ settlement notice wakes an idle agent by itself. The reply carries both ids —
   that ended while the host was down settles on the first tick and delivers the
   notice it owed. `adoptRuns: false` turns this off, and adoption is capped at
   eight runs per mount.
-- A run in a case outside `caseRoots` needs `casePath` on `solver_status`,
+- A run in a case outside the session workspace needs `casePath` on `solver_status`,
   `solver_stop` and `run_watch` — otherwise the registry scan cannot see it.
 - `openfoam_solver_status` reconciles the registry with the log (`logVerdict`,
   `lastTimeFromLog`, `endTimeReached`): a run whose log ends with `End` is reported

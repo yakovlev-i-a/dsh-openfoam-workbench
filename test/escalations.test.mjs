@@ -5,6 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { consumeEscalation, createEscalation, escalationsReport, resetEscalations } from '../lib/escalations.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function mount(cfg = {}) {
   const tools = {}
@@ -15,7 +20,7 @@ function mount(cfg = {}) {
     tools: { register(t) { tools[t.name] = t } },
     on: (event, fn) => listeners.push([event, fn]),
     get: () => undefined,
-  }, { caseRoots: [], scaleAskAbove: 0, ...cfg })
+  }, { scaleAskAbove: 0, ...cfg })
   return { tools, hook: listeners.find(([e]) => e === 'tools/pre-execute')?.[1] }
 }
 
@@ -40,7 +45,7 @@ test('a failed plugin call is the evidence the escalation needs', async () => {
   resetEscalations()
   const { root, dir } = makeCase()
   try {
-    const { tools, hook } = mount({ enforceToolRouting: 'strict', caseRoots: [root] })
+    const { tools, hook } = mount({ enforceToolRouting: 'strict', ...cwdOf(root) })
     // make openfoam_dict_set fail on purpose (multi-line value)
     const bad = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'writeInterval', value: '10\nlibs (x);' })
     assert.equal(bad.ok, false)
@@ -66,7 +71,7 @@ test('strict mode denies covered writes and allows a matching target only', asyn
   resetEscalations()
   const { root } = makeCase()
   try {
-    const { tools, hook } = mount({ enforceToolRouting: 'strict', caseRoots: [root] })
+    const { tools, hook } = mount({ enforceToolRouting: 'strict', ...cwdOf(root) })
     await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'deltaT', value: '{ }' }).catch(() => {})
     const denied = await hook({ toolName: 'bash', args: { command: 'echo x >> system/controlDict' } }, () => ({ kind: 'allow' }))
     assert.equal(denied.kind, 'deny')
@@ -96,7 +101,7 @@ test('escalationAuthority=ask without an approval service fails closed', async (
   resetEscalations()
   const { root } = makeCase()
   try {
-    const { tools } = mount({ enforceToolRouting: 'strict', escalationAuthority: 'ask', caseRoots: [root] })
+    const { tools } = mount({ enforceToolRouting: 'strict', escalationAuthority: 'ask', ...cwdOf(root) })
     await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'deltaT', value: '{ }' }).catch(() => {})
     const esc = await tools.openfoam_escalate.execute({ target: 'system/controlDict', toolsTried: ['openfoam_dict_set'], why: 'x' })
     assert.equal(esc.ok, false)

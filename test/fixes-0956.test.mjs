@@ -9,6 +9,11 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const root = new URL('..', import.meta.url).pathname
 
@@ -111,7 +116,7 @@ test('dict_set applies a batch and reports one changeId per edit', async () => {
   const tools = {}
   apply(
     { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register: (t) => (tools[t.name] = t) }, get: () => undefined, on: () => {} },
-    { caseRoots: [dir] },
+    { ...cwdOf(dir) },
   )
   const exec = { agent: { id: 'a' }, callId: 'c' }
 
@@ -154,7 +159,7 @@ test('clean can keep the latest time and a pattern', async () => {
   const tools = {}
   apply(
     { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register: (t) => (tools[t.name] = t) }, get: () => undefined, on: () => {} },
-    { caseRoots: [dir] },
+    { ...cwdOf(dir) },
   )
   // Dry run by default: `candidates` is the plan, `removed` stays null.
   const latest = await tools.openfoam_clean.execute({ casePath: dir, what: ['timeDirs'], keepLatest: true }, { agent: { id: 'a' }, callId: 'c' })

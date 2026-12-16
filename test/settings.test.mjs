@@ -5,8 +5,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
-import { DEFAULTS } from '../lib/runtime.js'
+import { DEFAULTS, setSessionCwd} from '../lib/runtime.js'
 import { geometryScalePrompt } from '../lib/needs-input.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function dshBin() {
   try {
@@ -75,7 +79,7 @@ test('Config marks the live fields volatile so DSH shows them in Settings', asyn
   process.argv[1] = bin
   const mod = await import('../lib/settings-schema.js?volatile=' + Date.now())
   const fields = mod.Config.dict
-  for (const key of ['remoteHosts', 'caseRoots', 'language', 'writeMode', 'enforceToolRouting', 'capacityGate']) {
+  for (const key of ['remoteHosts', 'allowedReadRoots', 'language', 'writeMode', 'enforceToolRouting', 'capacityGate']) {
     assert.equal(fields[key].meta.volatile, true, `${key} must be volatile to appear in the Settings form`)
   }
   // Mount-only keys stay ordinary: a live edit of them could not take effect.
@@ -102,7 +106,7 @@ test('a volatile config reference is read live, without a remount', async () => 
       skills: { register() {} },
       tools: { register: (t) => { tools[t.name] = t } },
       on: () => {},
-    }, { caseRoots: [root], enforceWorkspaceLayout: 'off', language, remoteHosts })
+    }, { ...cwdOf(root), enforceWorkspaceLayout: 'off', language, remoteHosts })
     const text = () => section.text()
     assert.match(text(), /Russian/, 'initial volatile value is honoured')
     language[VOLATILE_WRITE]('en')

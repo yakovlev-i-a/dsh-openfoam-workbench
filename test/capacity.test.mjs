@@ -12,8 +12,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { busyRanks, capacityNote, capacityVerdict, hostCapacity, ranksRequested } from '../lib/capacity.js'
 import { parallelCapacityPrompt } from '../lib/needs-input.js'
-import { resetRunDirs, runningRanks } from '../lib/runtime.js'
+import { resetRunDirs, runningRanks, setSessionCwd} from '../lib/runtime.js'
 import runTools from '../lib/tools/run.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 test('the ranks a command asks for: only a real launcher counts', () => {
   assert.equal(ranksRequested('mpirun -np 8 foamRun -parallel'), 8)
@@ -93,7 +97,7 @@ test('runningRanks sums the registry, not the process table', () => {
   writeFileSync(join(runsDir, 'b.json'), JSON.stringify({ id: 'b', status: 'success', command: 'mpirun -np 5 foamRun -parallel' }))
   // An explicit runsDir keeps the test hermetic: without it the scan also visits
   // process.cwd() and every registry directory this session wrote.
-  assert.equal(runningRanks({ caseRoots: [root], runsDir }), 3)
+  assert.equal(runningRanks({ ...cwdOf(root), runsDir }), 3)
 })
 
 function gatedCase() {
@@ -116,7 +120,7 @@ test('a solver launch with no free core asks instead of starting', async () => {
   const runsDir = join(caseDir, '.openfoam-runs')
   mkdirSync(runsDir, { recursive: true })
   writeFileSync(join(runsDir, 'h1.json'), JSON.stringify({ id: 'h1', status: 'running', command: 'mpirun -np 1 foamRun -parallel' }))
-  const cfg = { caseRoots: [root], runsDir, capacity: { cpus: 1, load1: 0.1 }, capacityGate: 'ask' }
+  const cfg = { ...cwdOf(root), runsDir, capacity: { cpus: 1, load1: 0.1 }, capacityGate: 'ask' }
   const res = await runTool(cfg, 'openfoam_run').execute({ casePath: caseDir, command: 'foamRun' }, {})
   assert.equal(res.ok, false)
   assert.equal(res.needs_input.kind, 'parallel-capacity')
@@ -131,7 +135,7 @@ test('a cheap mesh utility is never gated, and off disables the gate', async () 
   const runsDir = join(caseDir, '.openfoam-runs')
   mkdirSync(runsDir, { recursive: true })
   writeFileSync(join(runsDir, 'h1.json'), JSON.stringify({ id: 'h1', status: 'running', command: 'mpirun -np 1 foamRun -parallel' }))
-  const base = { caseRoots: [root], runsDir, capacity: { cpus: 1, load1: 0.1 } }
+  const base = { ...cwdOf(root), runsDir, capacity: { cpus: 1, load1: 0.1 } }
   // blockMesh finishes in seconds: no question, whatever the load.
   const mesh = await runTool({ ...base, capacityGate: 'ask' }, 'openfoam_run').execute({ casePath: caseDir, command: 'blockMesh' }, {})
   assert.equal(mesh.needs_input, undefined)

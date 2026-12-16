@@ -6,6 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { classifyImpact, decideAction, libsSurface } from '../lib/impact.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function registry(config = {}, approval = undefined) {
   const tools = {}
@@ -15,7 +20,7 @@ function registry(config = {}, approval = undefined) {
     tools: { register(t) { tools[t.name] = t } },
     get(name) { return name === 'approval' ? approval : undefined },
   }
-  apply(ctx, { caseRoots: [], ...config })
+  apply(ctx, { ...config })
   return tools
 }
 
@@ -112,7 +117,7 @@ test('low-impact controlDict key applies, high-impact key previews first', async
   const root = mkdtempSync(join(tmpdir(), 'ofwb-imp-'))
   try {
     makeCase(root)
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
 
     const low = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'writeInterval', value: '50' })
     assert.equal(low.applied, true, JSON.stringify(low))
@@ -143,7 +148,7 @@ test('initial/boundary conditions preview by default (0/U, 0/Yi)', async () => {
     makeCase(root)
     mkdirSync(join(root, 'caseA/0'), { recursive: true })
     writeFileSync(join(root, 'caseA/0/Yi'), 'internalField uniform 0.2;\nboundaryField\n{\n    inlet { type fixedValue; value uniform 0.2; }\n}\n')
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const u = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: '0/U', entry: 'internalField', value: 'uniform (2 0 0)' })
     assert.equal(u.impact, 'high')
     assert.equal(u.applied, false)
@@ -159,7 +164,7 @@ test('expect refuses a write when the current value differs', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-imp-expect-'))
   try {
     makeCase(root)
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const bad = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'writeInterval', value: '10', expect: '1' })
     assert.equal(bad.ok, false)
     assert.match(bad.error, /expect mismatch/)
@@ -175,12 +180,12 @@ test('writeMode overrides the impact policy', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-imp-mode-'))
   try {
     makeCase(root)
-    const preview = registry({ caseRoots: [root], writeMode: 'preview' })
+    const preview = registry({ ...cwdOf(root), writeMode: 'preview' })
     const low = await preview.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'writeInterval', value: '7' })
     assert.equal(low.applied, false, 'preview mode previews even low-impact keys')
 
     makeCase(root, 'caseB')
-    const applyAll = registry({ caseRoots: [root], writeMode: 'apply' })
+    const applyAll = registry({ ...cwdOf(root), writeMode: 'apply' })
     const high = await applyAll.openfoam_dict_set.execute({ casePath: 'caseB', file: 'controlDict', entry: 'deltaT', value: '0.01' })
     assert.equal(high.applied, true, 'apply mode writes high-impact keys without a preview')
   } finally {
@@ -192,7 +197,7 @@ test('undo restores the old value and refuses after a later edit', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-imp-undo-'))
   try {
     makeCase(root)
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const first = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'writeInterval', value: '50' })
     assert.equal(first.applied, true)
     const second = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'writeInterval', value: '60' })
@@ -218,21 +223,21 @@ test('critical changes fail closed without an approval answerer, and pass with a
   try {
     makeCase(root)
     const exec = { agent: { id: 'test-agent' }, callId: 'call-1', signal: new AbortController().signal }
-    const noService = registry({ caseRoots: [root] })
+    const noService = registry({ ...cwdOf(root) })
     const refused = await noService.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'libs', value: '("libfoo.so")' }, exec)
     assert.equal(refused.ok, false)
     assert.match(refused.error, /approval service is not mounted|fail-closed/)
     assert.match(readFileSync(join(root, 'caseA/system/controlDict'), 'utf8'), /libs\s+\(\);/, 'the file must be untouched')
 
     const rejected = { request: async () => 'rejected' }
-    const deny = registry({ caseRoots: [root] }, rejected)
+    const deny = registry({ ...cwdOf(root) }, rejected)
     const denied = await deny.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'libs', value: '("libfoo.so")' }, exec)
     assert.equal(denied.ok, false)
     assert.match(denied.error, /approval rejected/)
     assert.equal(denied.approval.outcome, 'rejected')
 
     const allowed = { request: async () => 'allowed-once' }
-    const allow = registry({ caseRoots: [root] }, allowed)
+    const allow = registry({ ...cwdOf(root) }, allowed)
     const ok = await allow.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'libs', value: '("libfoo.so")' }, exec)
     assert.equal(ok.ok, true, JSON.stringify(ok))
     assert.equal(ok.applied, true)
@@ -248,7 +253,7 @@ test('a plain function block applies without approval; a code surface asks and s
     makeCase(root)
     const reasons = []
     const approval = { request: async (req) => { reasons.push(req.reason); return 'rejected' } }
-    const tools = registry({ caseRoots: [root] }, approval)
+    const tools = registry({ ...cwdOf(root) }, approval)
     const exec = { agent: { id: 'test-agent' }, callId: 'c-2', signal: new AbortController().signal }
 
     // A fieldMinMax-shaped block is data: high impact, applied on request, no prompt.
@@ -283,7 +288,7 @@ test('approval needs the agent identity: without it the change is refused', asyn
   try {
     makeCase(root)
     const allowed = { request: async () => 'allowed-once' }
-    const tools = registry({ caseRoots: [root] }, allowed)
+    const tools = registry({ ...cwdOf(root) }, allowed)
     const r = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'libs', value: '("libfoo.so")' })
     assert.equal(r.ok, false)
     assert.match(r.error, /no agent identity/)
@@ -304,7 +309,7 @@ test('a sub-dictionary entry is refused instead of half-edited', async () => {
     makeCase(root)
     const cfg = join(root, 'caseA/system/controlDict')
     writeFileSync(cfg, readFileSync(cfg, 'utf8') + 'functions\n{\n    fieldMinMax1\n    {\n        type fieldMinMax;\n    }\n}\n')
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const r = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'functions', value: '{}' })
     assert.equal(r.ok, false)
     assert.match(r.error, /sub-dictionar/) // braces in a value are refused by name
@@ -320,7 +325,7 @@ test('undo of an appended key removes the line instead of writing an empty value
   try {
     makeCase(root)
     const cfg = join(root, 'caseA/system/controlDict')
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const added = await tools.openfoam_dict_set.execute({
       casePath: 'caseA', file: 'controlDict', entry: 'stopAt', value: 'endTime', append: true, apply: true,
     })
@@ -344,7 +349,7 @@ test('no write happens when the undo journal cannot be recorded', async () => {
     let blocked = false
     try { chmodSync(journal, 0o500); blocked = true } catch {}
     if (!blocked) return
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const before = readFileSync(join(root, 'caseA/system/controlDict'), 'utf8')
     const r = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'writeInterval', value: '42' })
     if (r.ok === true) return // running as root: permissions cannot block the write
@@ -368,7 +373,7 @@ test('a file that changes while approval is pending is not overwritten (TOCTOU)'
         return 'allowed-once'
       },
     }
-    const tools = registry({ caseRoots: [root] }, racing)
+    const tools = registry({ ...cwdOf(root) }, racing)
     const exec = { agent: { id: 'test-agent' }, callId: 'call-1', signal: new AbortController().signal }
     const r = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'libs', value: '("libfoo.so")' }, exec)
     assert.equal(r.ok, false)
@@ -387,7 +392,7 @@ test('undo of an appended key removes only the top-level line', async () => {
     makeCase(root)
     const cfg = join(root, 'caseA/system/controlDict')
     writeFileSync(cfg, readFileSync(cfg, 'utf8') + 'nestedDict\n{\n    stopAt endTime;\n}\n')
-    const tools = registry({ caseRoots: [root] })
+    const tools = registry({ ...cwdOf(root) })
     const added = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', entry: 'stopAt', value: 'endTime', append: true, apply: true })
     assert.equal(added.applied, true, JSON.stringify(added))
     const undone = await tools.openfoam_dict_undo.execute({ casePath: 'caseA', changeId: added.changeId })

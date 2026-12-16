@@ -7,11 +7,15 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULTS } from '../lib/runtime.js'
+import { DEFAULTS, setSessionCwd} from '../lib/runtime.js'
 import { discoverFoamRoots } from '../lib/discover.js'
 import { builtExeNames, commandAllowed } from '../lib/of-case.js'
 import buildTools from '../lib/tools/build.js'
 import runTools from '../lib/tools/run.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function moduleAt(root, { lib = false } = {}) {
   const mod = join(root, 'mod')
@@ -27,7 +31,7 @@ const buildTool = (cfg) => buildTools({ cfg }).find((t) => t.name === 'openfoam_
 function foamCfg() {
   const { foamRoots } = discoverFoamRoots()
   const key = Object.keys(foamRoots).find((k) => k.startsWith('org')) || Object.keys(foamRoots)[0]
-  return key ? { ...DEFAULTS, caseRoots: [], foamRoots, defaultDistribution: key } : null
+  return key ? { ...DEFAULTS, foamRoots, defaultDistribution: key } : null
 }
 
 test('binDir and libbin are checked against the target kind and each other', async () => {
@@ -36,7 +40,7 @@ test('binDir and libbin are checked against the target kind and each other', asy
     const fakeFoam = join(root, 'foam')
     mkdirSync(join(fakeFoam, 'etc'), { recursive: true })
     writeFileSync(join(fakeFoam, 'etc', 'bashrc'), '')
-    const cfg = { ...DEFAULTS, caseRoots: [], foamRoot: fakeFoam }
+    const cfg = { ...DEFAULTS, foamRoot: fakeFoam }
     const exe = moduleAt(join(root, 'exe'), { lib: false })
     const lib = moduleAt(join(root, 'lib'), { lib: true })
 

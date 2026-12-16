@@ -11,8 +11,13 @@ import { detectWorkspaceMode, evaluateWorkspaceCall } from '../lib/workspacelib.
 import { appendCaseEntry } from '../lib/journal.js'
 import { apply } from '../lib/index.js'
 import { findWorkspaceRoot } from '../lib/workspacepaths.js'
+import { setSessionCwd } from '../lib/runtime.js'
 
-const tool = (root, name) => workspaceTools({ cfg: { caseRoots: [root] } }).find((t) => t.name === name)
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
+
+const tool = (root, name) => workspaceTools({ cfg: { ...cwdOf(root) } }).find((t) => t.name === name)
 const writeCase = (dir) => {
   mkdirSync(join(dir, 'system'), { recursive: true })
   writeFileSync(join(dir, 'system', 'controlDict'), 'FoamFile { class dictionary; object controlDict; }\napplication icoFoam;\n')
@@ -118,12 +123,12 @@ test('init refuses an unknown mode and lists the available ones', async () => {
   assert.deepEqual(v.available, ['calculation', 'solver', 'library', 'case-local-model'])
 })
 
-test('a root outside every configured caseRoot is refused, not created', async () => {
+test('a root outside the session workspace is refused, not created', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
   const outside = mkdtempSync(join(tmpdir(), 'ofw-outside-'))
   const init = await tool(root, 'openfoam_workspace_init').execute({ mode: 'calculation', root: outside }, {})
   assert.equal(init.ok, false)
-  assert.match(init.error, /outside every configured caseRoot/)
+  assert.match(init.error, /outside the session workspace/)
   assert.equal(existsSync(join(outside, 'JOURNAL.md')), false)
   const audit = await tool(root, 'openfoam_workspace_audit').execute({ root: outside }, {})
   assert.equal(audit.ok, false)
@@ -132,7 +137,7 @@ test('a root outside every configured caseRoot is refused, not created', async (
 test('the guard flags a case outside cases/ and allows every wing', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
   await tool(root, 'openfoam_workspace_init').execute({ mode: 'calculation' }, {})
-  const cfg = { caseRoots: [root] }
+  const cfg = { ...cwdOf(root) }
   const warn = evaluateWorkspaceCall({ toolName: 'openfoam_case_clone', args: { dst: 'myrun' }, cfg })
   assert.equal(warn.decision, 'warn')
   assert.match(warn.reason, /cases\//)
@@ -179,10 +184,10 @@ test('a reference that keeps changing after role: mother is reported', async () 
 
 test('on a bare workspace the guard asks for init, not for a wing', () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
-  const v = evaluateWorkspaceCall({ toolName: 'openfoam_clone_tutorial', args: { dest: 'channel' }, cfg: { caseRoots: [root] } })
+  const v = evaluateWorkspaceCall({ toolName: 'openfoam_clone_tutorial', args: { dest: 'channel' }, cfg: { ...cwdOf(root) } })
   assert.equal(v.decision, 'warn')
   assert.match(v.reason, /openfoam_workspace_init/)
-  assert.equal(evaluateWorkspaceCall({ toolName: 'openfoam_clone_tutorial', args: { dest: 'cases/channel' }, cfg: { caseRoots: [root] } }).decision, 'allow')
+  assert.equal(evaluateWorkspaceCall({ toolName: 'openfoam_clone_tutorial', args: { dest: 'cases/channel' }, cfg: { ...cwdOf(root) } }).decision, 'allow')
 })
 
 test('the pre-execute seam attaches a workspaceWarning, and deny redirects', async () => {
@@ -192,7 +197,7 @@ test('the pre-execute seam attaches a workspaceWarning, and deny redirects', asy
     let handler = null
     apply(
       { systemPrompt: { section() {} }, skills: { register() {} }, tools: { register() {} }, on: (ev, fn) => { if (ev === 'tools/pre-execute') handler = fn } },
-      { caseRoots: [root], ...extra },
+      { ...cwdOf(root), ...extra },
     )
     return handler
   }

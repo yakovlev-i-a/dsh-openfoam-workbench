@@ -7,8 +7,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
-import { countTimeSteps, logFinished, logState, resetRunDirCache, runSnapshot } from '../lib/runtime.js'
+import { countTimeSteps, logFinished, logState, resetRunDirCache, runSnapshot, setSessionCwd} from '../lib/runtime.js'
 import { steadyFrom } from '../lib/of-case.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 function mount(cfg = {}) {
   const tools = {}
@@ -18,7 +22,7 @@ function mount(cfg = {}) {
     tools: { register(t) { tools[t.name] = t } },
     on: () => {},
     get: () => undefined,
-  }, { caseRoots: [], ...cfg })
+  }, { ...cfg })
   return tools
 }
 
@@ -59,7 +63,7 @@ const MULTI_REGION_END = [
 test('a multi-region log that ends with End then "Finalising parallel run" counts as finished', () => {
   const { root, id } = makeRun({ tail: MULTI_REGION_END })
   try {
-    const cfg = { caseRoots: [root] }
+    const cfg = { ...cwdOf(root) }
     assert.equal(logFinished(cfg, id), true)
     assert.equal(logState(cfg, id), 'finished')
   } finally { rmSync(root, { recursive: true, force: true }) }
@@ -68,7 +72,7 @@ test('a multi-region log that ends with End then "Finalising parallel run" count
 test('a run started with logName is read from its own log, not from <id>.log', () => {
   const { root, id } = makeRun({ tail: MULTI_REGION_END, logName: 'stage1-coupled' })
   try {
-    const s = runSnapshot({ caseRoots: [root] }, id)
+    const s = runSnapshot({ ...cwdOf(root) }, id)
     assert.equal(s.status, 'success')
     assert.equal(s.lastTime, 0.1)
     assert.equal(s.lastTimeFromLog, 0.1)
@@ -79,7 +83,7 @@ test('a run started with logName is read from its own log, not from <id>.log', (
 test('a stale "interrupted" record is corrected by a log that reached End', () => {
   const { root, id } = makeRun({ tail: MULTI_REGION_END, logName: 'stage1c', status: 'interrupted' })
   try {
-    const s = runSnapshot({ caseRoots: [root] }, id)
+    const s = runSnapshot({ ...cwdOf(root) }, id)
     assert.equal(s.status, 'success')
     assert.equal(s.logState, 'finished')
   } finally { rmSync(root, { recursive: true, force: true }) }
@@ -89,7 +93,7 @@ test('countTimeSteps counts indented parallel Time lines', () => {
   const { root, log, id } = makeRun({ tail: MULTI_REGION_END })
   try {
     assert.equal(countTimeSteps(log).count, 2)
-    const cfg = { caseRoots: [root] }
+    const cfg = { ...cwdOf(root) }
     assert.equal(runSnapshot(cfg, id).lastTime, 0.1)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
@@ -103,7 +107,7 @@ test('an mpirun signal crash is a failed log, not a running one', () => {
   ].join('\n')
   const { root, id } = makeRun({ tail })
   try {
-    const cfg = { caseRoots: [root] }
+    const cfg = { ...cwdOf(root) }
     assert.equal(logState(cfg, id), 'failed')
     assert.equal(logFinished(cfg, id), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
@@ -112,7 +116,7 @@ test('an mpirun signal crash is a failed log, not a running one', () => {
 test('run_watch returns the verdict of a finished run without waiting', async () => {
   const { root, id } = makeRun({ tail: MULTI_REGION_END })
   try {
-    const tools = mount({ caseRoots: [root] })
+    const tools = mount({ ...cwdOf(root) })
     const v = await tools.openfoam_run_watch.execute({ run_id: id, timeout_s: 30 })
     assert.equal(v.ok, true)
     assert.equal(v.state, 'finished')
@@ -124,7 +128,7 @@ test('run_watch returns the verdict of a finished run without waiting', async ()
 test('solver_status reports endTimeReached and the log verdict', async () => {
   const { root, id } = makeRun({ tail: MULTI_REGION_END, logName: 'stage1b' })
   try {
-    const tools = mount({ caseRoots: [root] })
+    const tools = mount({ ...cwdOf(root) })
     const s = await tools.openfoam_solver_status.execute({ run_id: id })
     assert.equal(s.ok, true)
     assert.equal(s.status, 'success')
@@ -171,7 +175,7 @@ test('run_watch reports the whole log step count, and solver_status honours line
   writeFileSync(join(runs, 'runSTEPS.json'), JSON.stringify({ id: 'runSTEPS', casePath: caseDir, runsDir: runs, log, argv: ['foamRun'], command: 'foamRun', pid: 0, startedAt: Date.now() - 5000, status: 'running' }))
   try {
     resetRunDirCache()
-    const tools = mount({ caseRoots: [root] })
+    const tools = mount({ ...cwdOf(root) })
     const w = await tools.openfoam_run_watch.execute({ run_id: 'runSTEPS', casePath: caseDir })
     assert.equal(w.ok, true, w.error)
     assert.equal(w.state, 'finished')
@@ -190,7 +194,7 @@ test('run_watch reports the whole log step count, and solver_status honours line
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('a run in a case outside caseRoots is reachable when casePath is given', async () => {
+test('a run in a case outside the session workspace is reachable when casePath is given', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-runs-out-'))
   const caseDir = join(root, 'deep', 'case')
   const runs = join(caseDir, '.openfoam-runs')
@@ -200,8 +204,8 @@ test('a run in a case outside caseRoots is reachable when casePath is given', as
   writeFileSync(join(runs, 'runOUTSIDE.json'), JSON.stringify({ id: 'runOUTSIDE', casePath: caseDir, runsDir: runs, log, argv: ['mpirun', '-np', '2', 'foamRun', '-parallel'], command: 'mpirun -np 2 foamRun -parallel', pid: 0, startedAt: Date.now() - 1000, status: 'running' }))
   try {
     resetRunDirCache()
-    // the configured caseRoots do not contain this case: the scan cannot find it
-    const tools = mount({ caseRoots: [join(root, 'elsewhere')], runsDir: null })
+    // the session workspace does not contain this case: the scan cannot find it
+    const tools = mount({ ...cwdOf(join(root, 'elsewhere')), runsDir: null })
     const blind = await tools.openfoam_solver_status.execute({ run_id: 'runOUTSIDE' })
     assert.equal(blind.ok, false)
     assert.match(blind.error, /no such run/)
@@ -225,7 +229,7 @@ test('dict_set warns that a live run will re-read the dictionary', async () => {
   writeFileSync(join(runs, 'runLIVE.json'), JSON.stringify({ id: 'runLIVE', casePath: caseDir, runsDir: runs, log: join(runs, 'runLIVE.log'), command: 'icoFoam', argv: ['icoFoam'], pid: process.pid, pgid: process.pid, startedAt: Date.now(), status: 'running' }))
   try {
     resetRunDirCache()
-    const tools = mount({ caseRoots: [root] })
+    const tools = mount({ ...cwdOf(root) })
     const preview = await tools.openfoam_dict_set.execute({ casePath: caseDir, file: 'controlDict', entry: 'endTime', value: '2' })
     assert.equal(preview.preview, true)
     assert.match(preview.runNote, /runLIVE/)

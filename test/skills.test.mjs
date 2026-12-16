@@ -6,6 +6,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
 import { parseSkillMd, SKILLS_DIR } from '../lib/skills.js'
+import { setSessionCwd } from '../lib/runtime.js'
+
+// The session workspace comes from DSH's workingDirectory service; in tests the
+// runtime setter stands in for it.
+const cwdOf = (dir, extra = {}) => { setSessionCwd(dir); return extra }
 
 const skillDirs = () => readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
 const skillText = (name) => readFileSync(join(SKILLS_DIR, name, 'SKILL.md'), 'utf8')
@@ -30,7 +35,7 @@ test('every bundled skill has valid frontmatter, a kebab-case name and a bounded
 
 test('skills only reference tools that are actually registered', () => {
   const tools = {}
-  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, { caseRoots: [] })
+  apply({ systemPrompt: { section() {} }, skills: { register() {} }, tools: { register(t) { tools[t.name] = t } } }, {  })
   const known = new Set(Object.keys(tools))
   const unknown = []
   for (const dir of skillDirs()) {
