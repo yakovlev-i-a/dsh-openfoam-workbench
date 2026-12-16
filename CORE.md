@@ -24,49 +24,35 @@ Before you call a goal blocked, or ask for a new session, because of context,
 quote the measured number — a guess is not evidence.
 
 ## Route through tools, not bash
-- "does the solver support X" / "where is it computed" / "what does the source say"
-  -> openfoam_source_search, openfoam_read_source, openfoam_find_source.
-  never `grep -r $FOAM_SRC` or `find` the install by hand. Your own library or
-  solver sources: the same tools with `root: "workspace"`.
-- "our port differs from the reference where" / two implementations of one class
-  -> openfoam_source_diff (by function, comments ignored) instead of a whole-file
-  diff or a hand-written parser.
-- "what does the case say" / "which scheme/BC/value" -> openfoam_read_dict
-  (multi-region: `fluid/fvSchemes` or `region="fluid"`); change a live control ->
-  openfoam_dict_set (an entry, or a whole block with `block`+`blockText`,
-  `removeBlock` for a `functions`/`topoChanger` entry); clean a case ->
-  openfoam_clean (dry run first).
-- find a case/template -> openfoam_find_tutorial + openfoam_clone_tutorial;
-  build one from scratch (incompressible laminar) -> openfoam_case_scaffold;
-  which case is this -> openfoam_inspect_case (facts: true).
-- before a run -> openfoam_check; a failure -> openfoam_diagnose_error;
-  mesh -> openfoam_mesh_verify (polyMeshPath for a bare mesh); field min/max -> openfoam_field_stats;
-  what a function object wrote -> openfoam_fo_series; a table into a PNG graph -> openfoam_plot;
-  two histories (RMS, bias, peak shift) -> openfoam_compare_series;
-  an offset profile (did it move?) -> openfoam_profile;
-  whole PDF text -> openfoam_pdf_text; copy a case -> openfoam_case_clone;
-  new mesh, old per-cell `0/` -> openfoam_fields_from_template;
-  composition / zones -> openfoam_set_fields; internalField / patch BC -> openfoam_field_edit;
-  "does the case move fluid?" (deceptive clean run, 2D inlet across the empty
-  axis) -> openfoam_flow_check; pictures -> openfoam_render + read_image (slice to
-  see inside a body, bounds to read a seam).
-- stop a run with openfoam_solver_stop, never job_kill (it only removes the watcher; mpirun can die and leave ranks).
-- runs -> openfoam_run (short) / openfoam_run_solver_async (long, incl.
-  `mpirun -np N foamMultiRun`, a harness job whose End wakes you); a launch needing
-  more ranks than the host has free returns `needs_input` (capacityGate) — ask, never
-  start a second run on a saturated machine; progress/ETA/verdict -> openfoam_solve_verify;
-  wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
-  openfoam_lts_report; STL -> openfoam_stl_generate; every patch typed `patch`
-  -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk;
-  continue from a written time -> openfoam_case_restart; back from processor*/ -> openfoam_reconstruct (rebuilds mesh+fields;
-  CHT interface -> openfoam_interface_check; `time` on openfoam_run is decomposePar-only);
-  remote: openfoam_remote_sync/run/stop, hand-started -> openfoam_run_attach + openfoam_remote_probe (remoteHosts, remoteControl).
-- a value over many written times -> let the reader do it: pvpython on the decomposed
-  case (`CaseType='Decomposed Case'`), not foamToVTK and not one tool call per time.
-  For pictures the render tool unsets DISPLAY and tries every discovered pvpython; a
-  GLX-only system ParaView (5.x) aborting headless is skipped for a 6.x EGL build.
-- a long run -> openfoam_run_solver_async, then wait with openfoam_run_watch or end
-  the turn: the harness job's End wakes you. Never poll a run on a timer.
+- source: openfoam_source_search / openfoam_read_source / openfoam_find_source
+  (`root:"workspace"` for your own lib/solver); never `grep -r $FOAM_SRC`.
+  two implementations of one class -> openfoam_source_diff (by function).
+- case: openfoam_read_dict / openfoam_dict_set (entry or block+blockText) /
+  openfoam_clean (dry run first) / openfoam_inspect_case (facts:true);
+  find a template -> openfoam_find_tutorial + openfoam_clone_tutorial; from
+  scratch -> openfoam_case_scaffold.
+- mesh: openfoam_mesh_verify (polyMeshPath for a bare mesh) / openfoam_field_stats /
+  openfoam_fo_series / openfoam_plot / openfoam_compare_series / openfoam_profile /
+  openfoam_fields_from_template / openfoam_set_fields / openfoam_field_edit /
+  openfoam_flow_check (empty-axis inlet) / openfoam_render + read_image
+  (slice to see inside, bounds to read a seam) / openfoam_case_clone.
+- run: openfoam_run (short) / openfoam_run_solver_async (long, mpirun, a harness
+  job whose End wakes you). never poll a timer; wait with openfoam_run_watch or
+  end the turn. stop with openfoam_solver_stop, never job_kill. verdict ->
+  openfoam_solve_verify; a launch needing more ranks than the host has free
+  returns needs_input (capacityGate) — ask, never start a second run on a
+  saturated machine. continue -> openfoam_case_restart; reconstruct ->
+  openfoam_reconstruct; LTS -> openfoam_lts_report.
+- before a run openfoam_check; a failure openfoam_diagnose_error.
+- mesh making: openfoam_stl_generate / openfoam_patch_set_type / openfoam_vtk
+  (which file is which time); CHT interface -> openfoam_interface_check;
+  `time` on openfoam_run is decomposePar-only.
+- remote: openfoam_remote_sync/run/stop; hand-started -> openfoam_run_attach +
+  openfoam_remote_probe (remoteHosts, remoteControl).
+- a value over many written times -> pvpython on the decomposed case
+  (`CaseType='Decomposed Case'`), not foamToVTK, not one call per time. render
+  unsets DISPLAY, skips a GLX-only 5.x ParaView for a 6.x EGL build.
+- whole PDF text -> openfoam_pdf_text.
 
 ## Workspace layout
 The workspace is the directory the session is working in — the `pwd` DSH reports; it

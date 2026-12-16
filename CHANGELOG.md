@@ -1,5 +1,23 @@
 ## Unreleased
 
+### Tool surface audit: 78 -> 72 tools, CORE back under budget
+
+- Removed `openfoam_compute_first_layer` — the y+ flat-plate correlations are
+  now written out in the `openfoam-meshing` skill (no tool needed for arithmetic).
+- Removed `openfoam_experience_forget` — a wrong card is a `.json` under the
+  experience storage dir; the skill names the file to delete.
+- Folded the paper-reproduction automation into the skill: removed
+  `openfoam_algo_extract_contract`, `openfoam_algo_case_audit`, `openfoam_paper_search`
+  and `openfoam_paper_extract`. The four-step method and the literature workflow
+  are now steps in `openfoam-paper-reproduction` (read source + read_paper +
+  pdf_text + paper_fetch do the real work); nothing about the method was lost.
+- `CORE.md` "Route through tools, not bash" rewritten tighter: 8170 -> 6796 bytes
+  (routing decisions kept, duplicate parentheticals that repeat tool descriptions
+  dropped); 22 B of headroom grew to ~1.4 KB.
+- Tests 626 -> 624; inventory, counts and skills regenerated.
+
+
+
 ### openfoam_field_edit: per-component fields and patch boundary edits
 
 - New tool `openfoam_field_edit`: `action: "byComponent"` writes a nonuniform

@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { FOAM_LOG_SCRIPT, FOAM_RUN_SCRIPT, runFoam, splitCommandArgs, startSolverRun, setSessionCwd} from '../lib/runtime.js'
 import { builtExeNames, commandAllowed, registerBuiltExe } from '../lib/of-case.js'
 import { apply } from '../lib/index.js'
-import { forgetExperience } from '../lib/explib.js'
 
 // The session workspace comes from DSH's workingDirectory service; in tests the
 // runtime setter stands in for it.
@@ -245,21 +244,6 @@ test('arguments that change the run context or load libraries are refused', () =
   for (const cmd of ['foamRun -libs (x.so)', 'foamRun -case /tmp/other', 'simpleFoam -roots (..)', 'mpirun -np 2 foamRun -hostRoots (a b)']) {
     const r = commandAllowed(cmd)
     assert.equal(r.ok, false, cmd)
-  }
-})
-
-test('experience cards cannot be deleted through a path', () => {
-  const root = mkdtempSync(join(tmpdir(), 'ofwb-exp-'))
-  try {
-    writeFileSync(join(root, 'victim.json'), 'x')
-    for (const id of ['../victim', 'a/b', '..', '/etc/passwd']) {
-      const r = forgetExperience({ experienceDir: root }, id)
-      assert.equal(r.ok, false, id)
-      assert.match(r.error, /invalid card id/)
-    }
-    assert.ok(existsSync(join(root, 'victim.json')))
-  } finally {
-    rmSync(root, { recursive: true, force: true })
   }
 })
 

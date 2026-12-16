@@ -89,13 +89,6 @@ test('check flags limiter=1 on a synthetic case', async () => {
   }
 })
 
-test('compute_first_layer returns a positive thickness and layer count', async () => {
-  const r = await registry().openfoam_compute_first_layer.execute({ U_ref: 10, L_ref: 1 })
-  assert.equal(r.ok, true)
-  assert.ok(r.first_layer_thickness > 0 && r.first_layer_thickness < 1e-3)
-  assert.ok(r.n_layers >= 1)
-})
-
 test('diagnose_error matches the FPE pattern and a learned pattern', async () => {
   const tools = registry()
   const r = await tools.openfoam_diagnose_error.execute({ text: '--> FOAM FATAL ERROR: Floating point exception (FPE)' })
@@ -366,9 +359,9 @@ test('solve_verify reports RUNNING on a live multi-region log', async () => {
 test('usage_report counts tool calls and lists unused tools', async () => {
   const tools = registry()
   await tools.openfoam_usage_report.execute({ reset: true })
-  await tools.openfoam_compute_first_layer.execute({ U_ref: 1, L_ref: 1 })
+  await tools.openfoam_dict_set.execute({ casePath: 'nope', file: 'controlDict', entry: 'deltaT', value: '0.1' })
   const u = await tools.openfoam_usage_report.execute({})
-  assert.ok(u.called.some((c) => c.name === 'openfoam_compute_first_layer'))
+  assert.ok(u.called.some((c) => c.name === 'openfoam_dict_set'))
   assert.ok(u.unused.includes('openfoam_render'))
   assert.ok(u.calls >= 2)
 })

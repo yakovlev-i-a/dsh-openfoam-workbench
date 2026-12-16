@@ -12,7 +12,11 @@ description: Go from STL geometry to an OpenFOAM mesh — inspect/render the STL
 ## Recipe
 1. `openfoam_stl_inspect(stl_path)` — triangles, bbox, watertightness, seeds.
 2. `openfoam_stl_inspect(stl_path, render: true)` — numbers plus an inline PNG to check normals/watertightness visually.
-3. `openfoam_compute_first_layer(U_ref, L_ref, y_plus_target)` — get the first-layer thickness.
+3. Compute the first layer from y+ (flat-plate correlations, no tool — do the arithmetic):
+   `Re = U_ref·L_ref/ν`, `Cf = 0.026·Re^(−1/7)`, `uτ = U_ref·√(Cf/2)`,
+   `y₁ = y+·ν/uτ`, `δ = 0.37·L_ref·Re^(−0.2)`, `total = coverage·δ`,
+   `n = ⌈ln(1 + total·(r−1)/y₁)/ln r⌉`, `thickness = y₁·(rⁿ−1)/(r−1)`.
+   Defaults: ν=1.5e-5, y+=1, r=1.2, coverage=0.7.
 4. `openfoam_mesh_plan(casePath, stl_path, domain=..., first_layer_thickness=...)` —
    `domain.type` is mandatory (external/internal/box).
 5. `blockMesh` → `openfoam_mesh_verify(casePath)`.

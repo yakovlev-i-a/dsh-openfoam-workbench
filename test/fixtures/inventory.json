@@ -1,16 +1,6 @@
 {
   "tools": [
     {
-      "name": "openfoam_algo_case_audit",
-      "description": "8e02e13a54569659",
-      "parameters": "e2ededea230fd74e"
-    },
-    {
-      "name": "openfoam_algo_extract_contract",
-      "description": "fc647adea8d312df",
-      "parameters": "a8ccee8efc1baa0b"
-    },
-    {
       "name": "openfoam_call_graph",
       "description": "b4a0d2ff15b0149f",
       "parameters": "38642c82c599ab51"
@@ -61,11 +51,6 @@
       "parameters": "089e2b1458a1607d"
     },
     {
-      "name": "openfoam_compute_first_layer",
-      "description": "836e39b3ada5909e",
-      "parameters": "42755b2de130cbfb"
-    },
-    {
       "name": "openfoam_diagnose_error",
       "description": "c984c21a7a7930ae",
       "parameters": "9dbd108976fe989d"
@@ -89,11 +74,6 @@
       "name": "openfoam_experience_export",
       "description": "06392f784a56ceb2",
       "parameters": "af5c823349668e31"
-    },
-    {
-      "name": "openfoam_experience_forget",
-      "description": "b28c3d2318ff6464",
-      "parameters": "3c45daf109e3e3a7"
     },
     {
       "name": "openfoam_experience_import",
@@ -196,19 +176,9 @@
       "parameters": "c2d5021f5ef54e03"
     },
     {
-      "name": "openfoam_paper_extract",
-      "description": "663a35425aa0cf67",
-      "parameters": "41385f25ae437057"
-    },
-    {
       "name": "openfoam_paper_fetch",
       "description": "fc5333b570514516",
       "parameters": "fcafcc85967dcf7b"
-    },
-    {
-      "name": "openfoam_paper_search",
-      "description": "87e7440ecbd444b7",
-      "parameters": "55c24ee874cb3958"
     },
     {
       "name": "openfoam_patch_diff",
@@ -222,7 +192,7 @@
     },
     {
       "name": "openfoam_pdf_text",
-      "description": "5f2b73cbb08a90d6",
+      "description": "b357e105d6f0a9d8",
       "parameters": "90ac3d3a3f1f9d65"
     },
     {
@@ -242,7 +212,7 @@
     },
     {
       "name": "openfoam_read_paper",
-      "description": "6fc48b8876af6e99",
+      "description": "be9e54e148d72343",
       "parameters": "aa9da9b5adc2f118"
     },
     {
@@ -395,7 +365,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "b9d3a8f779e29403"
+    "text": "db4a776748b8b035"
   },
   "skills": [
     {
