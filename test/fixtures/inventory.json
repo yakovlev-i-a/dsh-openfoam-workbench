@@ -18,17 +18,17 @@
     {
       "name": "openfoam_case_clone",
       "description": "9a3610d462c25fe0",
-      "parameters": "a9c70c822e3a8d51"
+      "parameters": "91085978b77a62c5"
     },
     {
       "name": "openfoam_case_record",
-      "description": "1fd50094d758d0c5",
+      "description": "cf2a13fae208cde3",
       "parameters": "75fd377a57880af6"
     },
     {
       "name": "openfoam_case_scaffold",
       "description": "f282234e2d31d750",
-      "parameters": "2c625c0e0387141f"
+      "parameters": "80718ebf4cc6113d"
     },
     {
       "name": "openfoam_check",
@@ -48,7 +48,7 @@
     {
       "name": "openfoam_clone_tutorial",
       "description": "c8b9fd46ded795ca",
-      "parameters": "852f363fe10f5781"
+      "parameters": "6a2623a9e998f468"
     },
     {
       "name": "openfoam_compare_series",
@@ -67,7 +67,7 @@
     },
     {
       "name": "openfoam_dict_set",
-      "description": "d2a6e391b1ce1284",
+      "description": "0a4ae1fc33f9b283",
       "parameters": "618c73e55c25c48a"
     },
     {
@@ -181,8 +181,13 @@
       "parameters": "b4f4b91096534f1f"
     },
     {
+      "name": "openfoam_note",
+      "description": "9f067a8911498c45",
+      "parameters": "c2d5021f5ef54e03"
+    },
+    {
       "name": "openfoam_paper_extract",
-      "description": "3c2d51bf4595c3dd",
+      "description": "663a35425aa0cf67",
       "parameters": "41385f25ae437057"
     },
     {
@@ -207,7 +212,7 @@
     },
     {
       "name": "openfoam_pdf_text",
-      "description": "08c80af62ce949f4",
+      "description": "5f2b73cbb08a90d6",
       "parameters": "a96edcc6c97cfab3"
     },
     {
@@ -227,7 +232,7 @@
     },
     {
       "name": "openfoam_read_paper",
-      "description": "14b1f7bd2a59e6f1",
+      "description": "6fc48b8876af6e99",
       "parameters": "aa9da9b5adc2f118"
     },
     {
@@ -239,6 +244,11 @@
       "name": "openfoam_reconstruct",
       "description": "2769cbf8ba51f88f",
       "parameters": "f07bb04c691294b6"
+    },
+    {
+      "name": "openfoam_remote_probe",
+      "description": "6e5b329e006e7ba8",
+      "parameters": "a034b6f79893cb0b"
     },
     {
       "name": "openfoam_render",
@@ -256,9 +266,14 @@
       "parameters": "6a6c9840e7ea9ddc"
     },
     {
+      "name": "openfoam_run_attach",
+      "description": "06706a5c50db1c63",
+      "parameters": "529de6d099eed74f"
+    },
+    {
       "name": "openfoam_run_list",
-      "description": "60f2e5ef8501d6ff",
-      "parameters": "df77aedc30aeb617"
+      "description": "58f1faee124dbf29",
+      "parameters": "0d586ee28fc6a575"
     },
     {
       "name": "openfoam_run_record",
@@ -297,12 +312,12 @@
     },
     {
       "name": "openfoam_solver_status",
-      "description": "c5f858b47ee8df0a",
+      "description": "2b1f73d4fb876969",
       "parameters": "bf2bfa1d7ded7311"
     },
     {
       "name": "openfoam_solver_stop",
-      "description": "30b2728b342b48bb",
+      "description": "188fedffad631be8",
       "parameters": "04632376103e2979"
     },
     {
@@ -322,13 +337,8 @@
     },
     {
       "name": "openfoam_stl_inspect",
-      "description": "29cd05ee7c3fb93e",
-      "parameters": "322a984ca516c65b"
-    },
-    {
-      "name": "openfoam_stl_render",
-      "description": "78cf6662f0c41277",
-      "parameters": "18968ac87622d146"
+      "description": "f540da4dec472068",
+      "parameters": "769cad82e7a6c8c3"
     },
     {
       "name": "openfoam_usage_report",
@@ -347,12 +357,12 @@
     },
     {
       "name": "openfoam_workspace_audit",
-      "description": "25eab76acd9464f5",
+      "description": "41e37e8c0aa469a4",
       "parameters": "c9cef30661f60f98"
     },
     {
       "name": "openfoam_workspace_init",
-      "description": "b4de2c7b945b7583",
+      "description": "db77aac3a316a08e",
       "parameters": "85177f55f2a92bd6"
     }
   ],
@@ -360,7 +370,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "28171f4a2db621d4"
+    "text": "9e8043d7d8c9d375"
   },
   "skills": [
     {
@@ -410,6 +420,10 @@
     {
       "name": "openfoam-radiation",
       "description": "fe94a02e0926014a"
+    },
+    {
+      "name": "openfoam-remote-runs",
+      "description": "6267a2dc54aac446"
     },
     {
       "name": "openfoam-schemes",

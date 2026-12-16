@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../lib/index.js'
-import { classifyImpact, decideAction } from '../lib/impact.js'
+import { classifyImpact, decideAction, libsSurface } from '../lib/impact.js'
 
 function registry(config = {}, approval = undefined) {
   const tools = {}
@@ -70,6 +70,32 @@ test('impact is judged by the entry, not by the file', () => {
   // unknown file or entry: conservative
   assert.equal(classifyImpact('somethingElse', 'x'), 'high')
   assert.equal(classifyImpact('controlDict', 'unknownKey'), 'high')
+})
+
+test('a functions/libs write is critical only for a real code surface', () => {
+  // no check performed: the conservative answer stays critical
+  assert.equal(classifyImpact('controlDict', 'functions/probe', 'type probes;'), 'critical')
+  // checked and clean: a plain function object is high, not critical
+  assert.equal(classifyImpact('controlDict', 'functions/probe', 'type probes;', { libsChecked: true }), 'high')
+  assert.equal(classifyImpact('controlDict', 'libs', '("libstock.so")', { libsChecked: true }), 'high')
+  // a code surface is critical wherever the text lands
+  assert.equal(classifyImpact('system/fvSolution', 'x', '1', { codeSurface: ['code directive'] }), 'critical')
+
+  const dir = mkdtempSync(join(tmpdir(), 'ofwb-libs-'))
+  try {
+    writeFileSync(join(dir, 'libfieldFunctionObjects.so'), '')
+    const ok = libsSurface('type fieldMinMax;\nlibs ("libfieldFunctionObjects.so");', { libDirs: [dir] })
+    assert.equal(ok.checked, true)
+    assert.deepEqual(ok.reasons, [])
+    const missing = libsSurface('type fieldMinMax;\nlibs ("libevil.so");', { libDirs: [dir] })
+    assert.match(missing.reasons[0], /libevil\.so/)
+    const envPath = libsSurface('libs ("$FOAM_USER_LIBBIN/libX.so");', { libDirs: [dir] })
+    assert.match(envPath.reasons[0], /environment path/)
+    // no probe: cannot vouch for the text, so the caller stays conservative
+    assert.equal(libsSurface('libs ("libfieldFunctionObjects.so");', null).checked, false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('decideAction honours the mode, the impact and an explicit request', () => {
@@ -211,6 +237,42 @@ test('critical changes fail closed without an approval answerer, and pass with a
     assert.equal(ok.ok, true, JSON.stringify(ok))
     assert.equal(ok.applied, true)
     assert.match(readFileSync(join(root, 'caseA/system/controlDict'), 'utf8'), /libs\s+\("libfoo\.so"\);/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a plain function block applies without approval; a code surface asks and says why', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofwb-imp-fn-'))
+  try {
+    makeCase(root)
+    const reasons = []
+    const approval = { request: async (req) => { reasons.push(req.reason); return 'rejected' } }
+    const tools = registry({ caseRoots: [root] }, approval)
+    const exec = { agent: { id: 'test-agent' }, callId: 'c-2', signal: new AbortController().signal }
+
+    // A fieldMinMax-shaped block is data: high impact, applied on request, no prompt.
+    const plain = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', block: 'functions/probe', blockText: 'type probes;\nfields (p T);', apply: true }, exec)
+    assert.equal(plain.ok, true, JSON.stringify(plain))
+    assert.equal(plain.applied, true)
+    assert.equal(plain.impact, 'high')
+    assert.equal(reasons.length, 0)
+
+    // #codeStream stays critical, and the request names the directive.
+    const code = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', block: 'functions/cs', blockText: 'type coded;\n#codeStream\n{\n    code "x";\n};', apply: true }, exec)
+    assert.equal(code.ok, false)
+    assert.equal(code.impact, 'critical')
+    assert.equal(reasons.length, 1)
+    assert.match(reasons[0], /critical: code directive/)
+
+    // A library that is not part of the install stays critical (the reason either
+    // names the library or says the install could not be resolved).
+    const lib = await tools.openfoam_dict_set.execute({ casePath: 'caseA', file: 'controlDict', block: 'functions/bad', blockText: 'type x;\nlibs ("libevil.so");', apply: true }, exec)
+    assert.equal(lib.ok, false)
+    assert.equal(lib.impact, 'critical')
+    assert.equal(reasons.length, 2)
+    assert.match(reasons[1], /critical: /)
+    assert.match(reasons[1], /libevil\.so|installed OpenFOAM libraries could not be resolved/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

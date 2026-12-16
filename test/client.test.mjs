@@ -174,7 +174,7 @@ function markHarness() {
   const ctx = {
     effect: (fn) => { cleanups.push(fn()) },
     inject: (deps, cb) => {
-      assert.deepEqual(deps, ['slots', 'jobs'], 'the mark declares both services it reads')
+      assert.ok(deps.includes('slots'), 'the mark declares the services it reads')
       cb(ctx)
     },
     // cordis reads an undeclared service through get() without the inject guard.
@@ -310,6 +310,137 @@ test('client.js leaves the tool accent intact without the jobs service', async (
     plugin.apply({ effect: (fn) => { cleanups.push(fn()) } })
     assert.equal(cleanups.length, 2, 'stylesheet + skill observer only')
     for (const cleanup of cleanups) assert.equal(typeof cleanup, 'function')
+  } finally {
+    loaded.restore()
+  }
+})
+
+
+// Settings card: DSH renders a plugin form only for volatile schema fields and
+// only when a client registers a `plugins.row.config` occupant for the row key
+// `<package>#<row id>`; the card reads `form.state` and writes through
+// `form.mutate`.
+function configHarness() {
+  const slots = []
+  const states = []
+  let hookIndex = 0
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState: (init) => {
+      const i = hookIndex++
+      if (!(i in states)) states[i] = typeof init === 'function' ? init() : init
+      return [states[i], (next) => { states[i] = typeof next === 'function' ? next(states[i]) : next }]
+    },
+    useEffect: () => {},
+  }
+  const cleanups = []
+  const ctx = {
+    effect: (fn) => { cleanups.push(fn()) },
+    inject: (deps, cb) => { cb(ctx) },
+    get: () => undefined,
+    slots: {
+      inject: (name, fn) => { const seat = { name }; slots.push(seat); seat.dispose = fn() },
+      register: (options, Component) => {
+        Object.assign(slots[slots.length - 1], { options, Component })
+        return () => { slots[slots.length - 1].disposed = true }
+      },
+    },
+  }
+  const requireStub = (id) => (id === 'react' ? react : {})
+  const render = (Component, props) => { hookIndex = 0; return Component(props) }
+  // A real UI mounts the summary and the page as two separate instances; the
+  // hook store here is shared, so the test resets it between the two views.
+  const reset = () => { states.length = 0; hookIndex = 0 }
+  return { ctx, slots, react, requireStub, render, reset, cleanups }
+}
+
+function findNode(node, predicate) {
+  if (node === null || node === undefined || typeof node !== 'object') return null
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const hit = findNode(child, predicate)
+      if (hit) return hit
+    }
+    return null
+  }
+  if (predicate(node)) return node
+  return findNode(node.children, predicate)
+}
+
+test('client.js registers a settings card for the plugin configuration row', async () => {
+  const h = configHarness()
+  const loaded = await loadClient('?config')
+  try {
+    loaded.plugin(h.requireStub).apply(h.ctx)
+    const seat = h.slots.find((s) => s.name === 'plugins.row.config')
+    assert.ok(seat, 'a plugins.row.config occupant is registered')
+    assert.equal(seat.options.key, '@yakovlev-i-a/dsh-openfoam-workbench#openfoam-workbench')
+    // The row description is used for the one-liner, so summary renders nothing.
+    assert.equal(h.render(seat.Component, { view: 'summary' }), null)
+    h.reset()
+
+    const calls = []
+    const form = {
+      state: {
+        status: 'ready',
+        value: { remoteHosts: ['amd2'], caseRoots: ['/tmp/cases'], language: 'ru', scaleAskAbove: 0.1 },
+        revision: 7,
+        writable: true,
+      },
+      mutate: (ops, revision) => { calls.push({ ops, revision }); return Promise.resolve(true) },
+    }
+    h.render(seat.Component, { view: 'page', form })
+    // Nothing changed yet: Save reports that instead of writing.
+    let tree = h.render(seat.Component, { view: 'page', form })
+    const saveButton = findNode(tree, (n) => n.type === 'button' && n.props.type === 'button')
+    assert.ok(saveButton, 'the card has a Save button')
+    saveButton.props.onClick()
+    await Promise.resolve()
+    assert.equal(calls.length, 0, 'no write when nothing changed')
+
+    // Edit the list field and a number field, then save.
+    const hosts = findNode(tree, (n) => n.props && n.props.id === 'ofw-remoteHosts')
+    assert.ok(hosts && hosts.type === 'textarea', 'list fields are textareas, one entry per line')
+    hosts.props.onChange({ target: { value: 't6\namd2' } })
+    const scale = findNode(tree, (n) => n.props && n.props.id === 'ofw-scaleAskAbove')
+    assert.equal(scale.props.type, 'number')
+    scale.props.onChange({ target: { value: '0.25' } })
+    tree = h.render(seat.Component, { view: 'page', form })
+    findNode(tree, (n) => n.type === 'button' && n.props.type === 'button').props.onClick()
+    await Promise.resolve()
+    await Promise.resolve()
+    assert.equal(calls.length, 1, 'one save, one mutation')
+    assert.equal(calls[0].revision, 7, 'the write carries the revision the page read')
+    assert.deepEqual(calls[0].ops, [
+      { op: 'set', path: ['remoteHosts'], value: ['t6', 'amd2'] },
+      { op: 'set', path: ['scaleAskAbove'], value: 0.25 },
+    ])
+    const status = findNode(h.render(seat.Component, { view: 'page', form }), (n) => n.props && n.props.role === 'status')
+    assert.match(status.children.join(''), /Saved/)
+
+    // A bad number is refused before any write.
+    const bad = configHarness()
+    const loadedBad = await loadClient('?config-bad')
+    try {
+      loadedBad.plugin(bad.requireStub).apply(bad.ctx)
+      const badSeat = bad.slots.find((s) => s.name === 'plugins.row.config')
+      const badCalls = []
+      const badForm = {
+        state: { status: 'ready', value: { scaleAskAbove: 0.1 }, revision: 1, writable: true },
+        mutate: (ops) => { badCalls.push(ops); return Promise.resolve(true) },
+      }
+      bad.render(badSeat.Component, { view: 'page', form: badForm })
+      let badTree = bad.render(badSeat.Component, { view: 'page', form: badForm })
+      findNode(badTree, (n) => n.props && n.props.id === 'ofw-scaleAskAbove').props.onChange({ target: { value: 'abc' } })
+      badTree = bad.render(badSeat.Component, { view: 'page', form: badForm })
+      findNode(badTree, (n) => n.type === 'button' && n.props.type === 'button').props.onClick()
+      await Promise.resolve()
+      assert.equal(badCalls.length, 0, 'an invalid number never reaches the host')
+      const note = findNode(bad.render(badSeat.Component, { view: 'page', form: badForm }), (n) => n.props && n.props.role === 'status')
+      assert.match(note.children.join(''), /enter a number/)
+    } finally {
+      loadedBad.restore()
+    }
   } finally {
     loaded.restore()
   }

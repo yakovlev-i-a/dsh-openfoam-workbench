@@ -36,7 +36,7 @@ Never mix the two: a `.org` case with `solver incompressibleFluid` will not run 
 ## The workspace
 On a fresh workspace call `openfoam_workspace_init(mode: "solver")` first: the
 repository belongs in `src/`, its validation cases in `cases/`, and the layout is
-recorded in `WORKSPACE.md`.
+recorded in `JOURNAL.md`.
 
 ## Recipe
 1. `openfoam_find_source(query, kind="solver")` — find the closest native solver in the same family.
@@ -45,6 +45,9 @@ recorded in `WORKSPACE.md`.
 4. Check `Make/files`: exactly one main `.C` and `EXE = $(FOAM_USER_APPBIN)/<name>`.
 5. Inventory `createFields.H`, IOobject flags, thermo/turbulence, `fvModels`/`fvConstraints`.
 6. Map the loop: `UEqn`/`pEqn`, `simpleControl`/`pimpleControl`, `nOuterCorrectors`, `CorrectPhi`, all `solve()`s.
+   Who reaches what: `openfoam_call_graph(symbol, direction="callers"|"calls")` over the
+   install or your workspace source (e.g. "who calls resetPrimitives"); a single file
+   against another is `openfoam_source_diff`.
 7. `openfoam_solver_build(modulePath, dryRun: true)` for the first error, then a full build.
 8. `openfoam_solver_build(modulePath, smoke: true)` — `-help`, then a short copied case.
 

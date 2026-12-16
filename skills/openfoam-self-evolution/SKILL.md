@@ -16,6 +16,11 @@ description: After a verified OpenFOAM task, distil the reusable lesson into an 
 - Only save verified work (a `*_verify` pass or a clean run). Do not save unverified.
 - Card = recipe (3–10 steps) + key_params + pitfalls + triggers.
 - `openfoam_experience_export` / `openfoam_experience_import` to share.
+- `openfoam_experience_forget(id)` removes a card that turned out wrong — do it
+  instead of leaving a stale recipe in the library.
+- `openfoam_learn_error_pattern(pattern, category, causes, steps)` registers an error
+  signature you diagnosed but the built-in patterns missed, so `openfoam_diagnose_error`
+  matches it next time.
 - Distillation (`analyzeTrajectory`/`draftFromTrajectory`) turns a verified
   trajectory into a draft skill; the user reviews before it joins `skills/`.
 

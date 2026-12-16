@@ -12,8 +12,8 @@ description: Set up and run an OpenFOAM case from a tutorial — find a matching
 ## Step 0a — the workspace
 On a fresh or ambiguous workspace call `openfoam_workspace_init(mode: "calculation")`
 first: a case belongs in `cases/`, `cases/` stays one level, and the layout is recorded
-in `WORKSPACE.md` so the next session follows it instead of inventing one. The setup a
-sweep starts from is a case marked `role: mother` in `cases/JOURNAL.md` — clone it, do not
+in `JOURNAL.md` so the next session follows it instead of inventing one. The setup a
+sweep starts from is a case marked `role: mother` in `cases/CASES.md` — clone it, do not
 keep a second tree; a donor that must stay byte-identical lives under
 `refs/<study>/seed/`. Run `openfoam_workspace_audit` before reporting.
 

@@ -1,6 +1,6 @@
 // The workspace skeleton is the frame that stops an agent inventing a directory
 // tree per task: init materialises it once (idempotently), records the mode in
-// WORKSPACE.md, and audit reports drift without moving a file.
+// JOURNAL.md, and audit reports drift without moving a file.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -10,6 +10,7 @@ import workspaceTools from '../lib/tools/workspace.js'
 import { detectWorkspaceMode, evaluateWorkspaceCall } from '../lib/workspacelib.js'
 import { appendCaseEntry } from '../lib/journal.js'
 import { apply } from '../lib/index.js'
+import { findWorkspaceRoot } from '../lib/workspacepaths.js'
 
 const tool = (root, name) => workspaceTools({ cfg: { caseRoots: [root] } }).find((t) => t.name === name)
 const writeCase = (dir) => {
@@ -29,10 +30,10 @@ test('init writes the fixed skeleton and records the mode — no runbook, no tas
   }
   assert.equal(existsSync(join(root, 'src')), false, 'calculation mode has no src/')
   assert.ok(existsSync(join(root, 'postprocessing', 'figures.md')))
-  assert.equal(existsSync(join(root, 'runbook.md')), false, 'run history lives in cases/JOURNAL.md now')
-  const marker = readFileSync(join(root, 'WORKSPACE.md'), 'utf8')
+  assert.equal(existsSync(join(root, 'runbook.md')), false, 'run history lives in cases/CASES.md now')
+  const marker = readFileSync(join(root, 'JOURNAL.md'), 'utf8')
   assert.match(marker, /^mode: calculation/m)
-  assert.doesNotMatch(marker, /## Tasks/, 'WORKSPACE.md is declarative: no append-only task diary')
+  assert.doesNotMatch(marker, /## Tasks/, 'JOURNAL.md is declarative: no append-only task diary')
 })
 
 test('init is idempotent: a second call creates nothing', async () => {
@@ -123,7 +124,7 @@ test('a root outside every configured caseRoot is refused, not created', async (
   const init = await tool(root, 'openfoam_workspace_init').execute({ mode: 'calculation', root: outside }, {})
   assert.equal(init.ok, false)
   assert.match(init.error, /outside every configured caseRoot/)
-  assert.equal(existsSync(join(outside, 'WORKSPACE.md')), false)
+  assert.equal(existsSync(join(outside, 'JOURNAL.md')), false)
   const audit = await tool(root, 'openfoam_workspace_audit').execute({ root: outside }, {})
   assert.equal(audit.ok, false)
 })
@@ -208,4 +209,67 @@ test('the pre-execute seam attaches a workspaceWarning, and deny redirects', asy
   assert.equal(denied.info.redirect, 'openfoam_case_clone')
 
   assert.equal(seam({ enforceWorkspaceLayout: 'off', enforceToolRouting: 'off' }), null)
+})
+
+test('openfoam_note appends to the research log and leaves the rest of the journal alone', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  await tool(root, 'openfoam_workspace_init').execute({ mode: 'calculation' }, {})
+  const before = readFileSync(join(root, 'JOURNAL.md'), 'utf8')
+  const r = await tool(root, 'openfoam_note').execute({
+    topic: 'loosely coupled CHT driver',
+    text: 'User gave the paper; the python prototype passed its tests and the port to foamMultiRun held on the paper case.',
+    series: 'zhang2014',
+  })
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.equal(r.file, join(root, 'JOURNAL.md'))
+  const after = readFileSync(join(root, 'JOURNAL.md'), 'utf8')
+  assert.ok(after.startsWith(before.trimEnd()), 'the rest of the file is untouched')
+  assert.match(after, /## Research log[\s\S]*### \d{4}-\d\d-\d\d · loosely coupled CHT driver \(series: zhang2014\)/)
+  assert.match(after, /python prototype passed its tests/)
+})
+
+test('a second note lands after the first; a journal without the section gets one', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  writeFileSync(join(root, 'JOURNAL.md'), '# Workspace — old\n\nmode: calculation\n\n## Layout\n- `cases/` — cases\n')
+  const note = tool(root, 'openfoam_note')
+  assert.equal((await note.execute({ text: 'first entry' })).ok, true)
+  assert.equal((await note.execute({ text: 'second entry', topic: 'follow-up' })).ok, true)
+  const text = readFileSync(join(root, 'JOURNAL.md'), 'utf8')
+  assert.ok(text.indexOf('first entry') < text.indexOf('second entry'))
+  assert.equal((text.match(/^## Research log$/gm) || []).length, 1)
+})
+
+test('openfoam_note refuses to guess when the workspace journal is missing', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  const r = await tool(root, 'openfoam_note').execute({ text: 'no journal here' })
+  assert.equal(r.ok, false)
+  assert.match(r.hint, /openfoam_workspace_init/)
+})
+
+test('workspace_init renames the legacy WORKSPACE.md and cases/JOURNAL.md', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  mkdirSync(join(root, 'cases'), { recursive: true })
+  writeFileSync(join(root, 'WORKSPACE.md'), '# Workspace — old\n\nmode: calculation\n')
+  writeFileSync(join(root, 'cases', 'JOURNAL.md'), '# Case journal\n\n## probe\n- purpose: old\n')
+  const r = await tool(root, 'openfoam_workspace_init').execute({}, {})
+  assert.equal(r.ok, true)
+  assert.equal(r.markerMigrated, true)
+  assert.equal(r.registerMigrated, true)
+  assert.ok(existsSync(join(root, 'JOURNAL.md')))
+  assert.equal(existsSync(join(root, 'WORKSPACE.md')), false)
+  const marker = readFileSync(join(root, 'JOURNAL.md'), 'utf8')
+  assert.match(marker, /mode: calculation/)
+  assert.match(marker, /## Research log/)
+  assert.match(readFileSync(join(root, 'cases', 'CASES.md'), 'utf8'), /## probe/)
+  assert.equal(existsSync(join(root, 'cases', 'JOURNAL.md')), false)
+  const audit = await tool(root, 'openfoam_workspace_audit').execute({ root }, {})
+  assert.equal(audit.findings.some((f) => f.rule === 'legacy-marker'), false)
+})
+
+test('findWorkspaceRoot sees both the current journal and the legacy marker', () => {
+  for (const name of ['JOURNAL.md', 'WORKSPACE.md']) {
+    const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+    writeFileSync(join(root, name), '# x\n')
+    assert.equal(findWorkspaceRoot(join(root, 'cases', 'x')), root, name)
+  }
 })

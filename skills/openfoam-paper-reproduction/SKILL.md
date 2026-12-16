@@ -26,9 +26,14 @@ description: Reproduce a paper or implant its algorithm in OpenFOAM — extract 
 ## Literature workflow
 1. `openfoam_paper_search` → the user picks a number.
 2. `openfoam_paper_fetch(id, download=true)` → PDF.
-3. `openfoam_read_paper(path, focus=...)` → sections.
-4. `read_image` for figures/tables/formulas that carry numbers.
-5. Split into 5–15 todo items, then implement.
+3. `openfoam_read_paper(path, focus=...)` → sections (truncated per section); for the
+   whole text you will quote several times use `openfoam_pdf_text(path)` — it writes the
+   complete `.txt`, read it with the harness `read` tool (offset/limit by line).
+4. `openfoam_paper_extract(path, verify=true)` → numbered equations, tables and numeric
+   parameters (grounded); `verify:true` sanity-checks finite values and `expected_units`
+   before a number reaches a dictionary.
+5. `read_image` for figures/tables/formulas that carry numbers.
+6. Split into 5–15 todo items, then implement.
 
 ## Pitfalls
 - Writing new source without the contract → rework.

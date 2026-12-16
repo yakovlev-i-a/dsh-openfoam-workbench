@@ -229,6 +229,195 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // ---------------------------------------------------------------------
+    // Settings card for the plugin's own configuration (Settings -> Plugins ->
+    // OpenFOAM Workbench -> configure). DSH renders a plugin form only for the
+    // volatile fields of its Config schema, and only when a client registers a
+    // `plugins.row.config` occupant for the row key `<package>#<row id>`. The
+    // Host half marks the fields volatile and reads them through references, so
+    // a save takes effect without a restart (lib/settings-schema.js, lib/index.js).
+    // ---------------------------------------------------------------------
+    const CONFIG_SLOT = 'plugins.row.config'
+    const CONFIG_KEY = '@yakovlev-i-a/dsh-openfoam-workbench#openfoam-workbench'
+    // [key, label, kind, hint]; kind: text | list | number | bool | json |
+    // choice:<a,b,c>. Every key must be a volatile field of the Config schema.
+    const CONFIG_ROWS = [
+      ['remoteHosts', 'Remote SSH hosts', 'list', 'Hosts allowed for openfoam_remote_probe (exact host, user@host or site name). Empty = no remote SSH calls.'],
+      ['caseRoots', 'Case roots', 'list', 'Directories searched for cases. A relative casePath resolves against the first entry. Empty = the working directory.'],
+      ['language', 'Reply language', 'text', "Empty follows the OS locale; 'ru', 'en' or a language name forces one."],
+      ['writeMode', 'Dictionary write mode', 'choice:impact,apply,preview', 'impact: output keys apply, physics keys preview; apply: always write; preview: preview only.'],
+      ['enforceToolRouting', 'Tool routing guard', 'choice:off,warn,deny,strict', 'Watch direct edits of case dictionaries; strict refuses unless an escalation token covers the target.'],
+      ['enforceWorkspaceLayout', 'Workspace layout guard', 'choice:off,warn,deny', 'Watch for cases or packages created outside the workspace skeleton.'],
+      ['capacityGate', 'Capacity gate', 'choice:ask,warn,off', 'Ask before a solver run that requests more ranks than the host has free.'],
+      ['escalationAuthority', 'Escalation authority', 'choice:auto,ask', 'Who issues openfoam_escalate tokens: auto = the plugin from verified evidence, ask = DSH approval.'],
+      ['runsDir', 'Runs directory', 'text', 'Empty = <case>/.openfoam-runs next to the case.'],
+      ['extraCommands', 'Extra allowed commands', 'list', 'Extra OpenFOAM commands whitelisted for openfoam_run.'],
+      ['envAllow', 'Extra environment names', 'list', 'Extra environment names a run may pass: NAME, PREFIX_ or /regex/flags.'],
+      ['foamRoots', 'OpenFOAM installations', 'json', 'Distribution -> root, e.g. {"org": "/opt/openfoam14"}. Empty = discover automatically.'],
+      ['defaultDistribution', 'Default distribution', 'text', 'org | com; empty = org when present.'],
+      ['paraviewPython', 'pvpython', 'text', 'Off-screen renders. Empty = discover in /opt and PATH.'],
+      ['pythonPath', 'python3', 'text', 'PDF-text fallback. Empty = discover.'],
+      ['scaleAskAbove', 'Scale gate (m)', 'number', 'Ask the human when the bounding box is larger. 0 = off.'],
+      ['closeStalledAfterMinutes', 'Close stalled after (min)', 'number', 'A silent async run is closed as failed after this long. 0 keeps it open.'],
+      ['logTailBytes', 'Log tail bytes', 'number', 'How much of a solver log the verifiers read. 0 = whole file.'],
+      ['jobStopOnCancel', 'Stop solver on cancel', 'bool', "false = cancelling the run\'s job leaves the solver running."],
+    ]
+
+    function configDraft(value) {
+      const v = value && typeof value === 'object' ? value : {}
+      const out = {}
+      for (const row of CONFIG_ROWS) {
+        const key = row[0]
+        const kind = row[2]
+        const raw = v[key]
+        if (kind === 'list') out[key] = Array.isArray(raw) ? raw.join('\n') : ''
+        else if (kind === 'bool') out[key] = raw === true
+        else if (kind === 'json') out[key] = JSON.stringify(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})
+        else out[key] = raw === undefined || raw === null ? '' : String(raw)
+      }
+      return out
+    }
+
+    // Ops for the fields that changed; an error string when a typed value does
+    // not parse. Unchanged fields are never written, so a save cannot clobber a
+    // value the page did not show.
+    function parseConfigField(kind, text, label) {
+      if (kind === 'list') return { value: String(text || '').split(/[\n,]+/).map((entry) => entry.trim()).filter(Boolean) }
+      if (kind === 'bool') return { value: text === true }
+      if (kind === 'number') {
+        const n = Number(String(text).trim())
+        return Number.isFinite(n) ? { value: n } : { error: label + ': enter a number' }
+      }
+      if (kind === 'json') {
+        try {
+          const parsed = JSON.parse(String(text || '{}'))
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { error: label + ': expected a JSON object' }
+          return { value: parsed }
+        } catch {
+          return { error: label + ': invalid JSON' }
+        }
+      }
+      return { value: String(text === undefined || text === null ? '' : text).trim() }
+    }
+
+    function configOps(draft, value) {
+      const base = configDraft(value)
+      const ops = []
+      for (const row of CONFIG_ROWS) {
+        const key = row[0]
+        const kind = row[2]
+        const next = parseConfigField(kind, draft[key], row[1])
+        if (next.error) return { error: next.error }
+        const before = parseConfigField(kind, base[key], row[1])
+        if (JSON.stringify(next.value) === JSON.stringify(before.value)) continue
+        ops.push({ op: 'set', path: [key], value: next.value })
+      }
+      return { ops }
+    }
+
+    // A small form: one row per field, a Save button, and the Host's answer.
+    // Plain elements and inline theme variables, so no UI primitive is imported.
+    const CARD_STYLE = { display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '620px' }
+    const ROW_STYLE = { display: 'flex', flexDirection: 'column', gap: '4px' }
+    const LABEL_STYLE = { fontSize: '13px', fontWeight: 600 }
+    const HINT_STYLE = { fontSize: '12px', opacity: 0.65 }
+    const INPUT_STYLE = {
+      font: 'inherit', fontSize: '13px', padding: '6px 8px',
+      color: 'inherit', background: 'transparent',
+      border: '1px solid var(--dsw-alias-border-l2, currentColor)', borderRadius: '6px',
+    }
+
+    function makeConfigCard(react) {
+      return function OpenFoamConfigCard(props) {
+        const page = !!(props && props.view === 'page')
+        const form = props && props.form
+        const state = (form && form.state) || {}
+        const live = state.value && typeof state.value === 'object' ? state.value : {}
+        const [draft, setDraft] = react.useState(() => configDraft(live))
+        const [note, setNote] = react.useState('')
+        const [busy, setBusy] = react.useState(false)
+        react.useEffect(() => { setDraft(configDraft(live)) }, [state.revision])
+        if (!page || !form || state.status === 'unavailable') return null
+        if (state.status === 'loading' && !state.value) {
+          return react.createElement('div', { style: CARD_STYLE }, 'Loading configuration…')
+        }
+        const field = (key) => (event) => {
+          const target = event && event.target
+          const next = target && target.type === 'checkbox' ? !!target.checked : (target ? target.value : '')
+          setDraft((d) => ({ ...d, [key]: next }))
+        }
+        const save = () => {
+          const built = configOps(draft, live)
+          if (built.error) { setNote(built.error); return }
+          if (!built.ops.length) { setNote('Nothing changed.'); return }
+          setBusy(true)
+          setNote('')
+          Promise.resolve(form.mutate(built.ops, state.revision)).then((ok) => {
+            setBusy(false)
+            setNote(ok ? 'Saved.' : 'The host did not accept these values.')
+          }).catch((error) => {
+            setBusy(false)
+            setNote('Save failed: ' + (error && error.message ? error.message : String(error)))
+          })
+        }
+        const rows = CONFIG_ROWS.map(([key, label, kind, hint]) => {
+          const id = 'ofw-' + key
+          const value = draft[key]
+          let input
+          if (kind === 'bool') {
+            input = react.createElement('input', { id, type: 'checkbox', checked: value === true, onChange: field(key) })
+          } else if (kind.startsWith('choice:')) {
+            input = react.createElement('select', { id, value: String(value), onChange: field(key), style: INPUT_STYLE },
+              kind.slice(7).split(',').map((option) => react.createElement('option', { key: option, value: option }, option)))
+          } else if (kind === 'list' || kind === 'json') {
+            input = react.createElement('textarea', {
+              id, rows: kind === 'json' ? 2 : 3, value: String(value),
+              spellCheck: false, onChange: field(key), style: { ...INPUT_STYLE, resize: 'vertical' },
+            })
+          } else {
+            input = react.createElement('input', {
+              id, type: kind === 'number' ? 'number' : 'text', value: String(value),
+              onChange: field(key), style: INPUT_STYLE,
+            })
+          }
+          return react.createElement('div', { key, style: ROW_STYLE }, [
+            react.createElement('label', { key: 'label', htmlFor: id, style: LABEL_STYLE }, label),
+            input,
+            react.createElement('div', { key: 'hint', style: HINT_STYLE }, hint),
+          ])
+        })
+        return react.createElement('div', { style: CARD_STYLE, 'data-ofw-config': '' }, [
+          ...rows,
+          react.createElement('div', { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '10px' } }, [
+            react.createElement('button', {
+              key: 'save', type: 'button', disabled: busy || state.writable === false,
+              onClick: save, style: INPUT_STYLE,
+            }, busy ? 'Saving…' : 'Save'),
+            note ? react.createElement('span', { key: 'note', role: 'status', style: HINT_STYLE }, note) : null,
+          ]),
+        ])
+      }
+    }
+
+    // Best-effort, like the row mark: no React, no slot registry or a host that
+    // rejects the registration leaves the rest of the bundle untouched.
+    function installConfigCard(ctx) {
+      if (!ctx || !ctx.slots || typeof ctx.slots.register !== 'function' || typeof ctx.slots.inject !== 'function') return
+      let react = null
+      try {
+        react = require('react')
+      } catch {
+        return
+      }
+      if (!react || typeof react.createElement !== 'function' || typeof react.useState !== 'function') return
+      const Card = makeConfigCard(react)
+      try {
+        ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({ name: CONFIG_SLOT, key: CONFIG_KEY }, Card))
+      } catch (error) {
+        if (typeof console !== 'undefined') console.warn('[openfoam-workbench] settings card not registered:', error)
+      }
+    }
+
     // Tag stale rows and untag rows React may have reused for another skill: a
     // full re-scan of the (few) skill cards per mutation batch is cheaper and more
     // reliable than tracking individual nodes.
@@ -316,6 +505,19 @@ window.__ModuleLoader__.load({
         }
         if (typeof ctx.inject === 'function') ctx.inject(['slots', 'jobs'], install)
         else install(ctx)
+
+        // The settings card needs only the slot registry (no jobs service).
+        const installCard = (scope) => {
+          try {
+            installConfigCard(scope || ctx)
+          } catch (error) {
+            if (typeof console !== 'undefined') {
+              console.warn('[openfoam-workbench] settings card not registered:', error)
+            }
+          }
+        }
+        if (typeof ctx.inject === 'function') ctx.inject(['slots'], installCard)
+        else installCard(ctx)
       },
     }
   },

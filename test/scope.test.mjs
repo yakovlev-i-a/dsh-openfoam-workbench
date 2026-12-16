@@ -137,3 +137,19 @@ test('verifyLibraryFile refuses a library that cannot be loaded', async () => {
   assert.ok(broken.problems.some((p) => /no dynamic symbols/.test(p)))
   assert.ok(broken.problems.some((p) => /unresolved dependencies/.test(p)))
 })
+
+test('read_source names the other scope when the path exists there', async () => {
+  const { root } = libraryRepo()
+  const install = fakeInstall()
+  const ex = harness([root], install)
+  // A workspace file read with the default (install) scope.
+  const wrong = await ex('openfoam_read_source', { path: 'myTransport/Make/files' })
+  assert.equal(wrong.ok, false)
+  assert.deepEqual(wrong.foundIn, { scope: 'workspace', path: join(root, 'myTransport', 'Make', 'files') })
+  assert.match(wrong.hint, /root="workspace"/)
+  // An install file read with root="workspace".
+  const wrong2 = await ex('openfoam_read_source', { path: 'applications/modules/multi/setRDeltaT.C', root: 'workspace' })
+  assert.equal(wrong2.ok, false)
+  assert.equal(wrong2.foundIn.scope, 'install')
+  assert.match(wrong2.hint, /root="install"/)
+})

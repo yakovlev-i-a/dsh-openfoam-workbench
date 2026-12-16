@@ -1,3 +1,129 @@
+## Unreleased
+
+### Settings form for the plugin configuration
+
+- DSH shows a plugin's Settings form only for **volatile** Config fields, and only
+  when a client registers a `plugins.row.config` occupant for the row. Every live
+  field of `lib/settings-schema.js` is now `.volatile()` (23 of 25; `adoptRuns`
+  and `corePath` are read once at mount and stay profile-patch only).
+- `lib/index.js` unwraps each volatile reference through a getter, so a Settings
+  save takes effect on the next call without a remount; `responseLanguage` is
+  derived from `language` on every read.
+- `client.js` registers the settings card for
+  `@yakovlev-i-a/dsh-openfoam-workbench#openfoam-workbench`: `remoteHosts`,
+  `caseRoots`, `language`, write/routing/workspace/capacity settings, run and
+  log limits, `extraCommands`, `envAllow`, `foamRoots` and the tool paths. Save
+  sends only changed fields with the revision the page read; an unparsable
+  number or JSON is refused before any write.
+- Settings hints now name the path with the configure control:
+  `Settings -> Plugins -> OpenFOAM Workbench -> configure`.
+
+### Remote runs: the allowlist is explained at attach time
+
+- `openfoam_run_attach` now returns `probeAllowed` and, when the host is not in
+  `remoteHosts`, a `warning` naming the host and the Settings path (an empty list
+  says so) instead of letting the agent discover it only at probe time.
+- `openfoam_remote_probe` names what is allowed and distinguishes an empty
+  `remoteHosts` from a missing host; the run stays registered as `unverified`.
+- `openfoam-remote-runs` skill: "when the probe refuses" — do not retry, tell the
+  user which host to add, use plain ssh for liveness meanwhile.
+
+### Audit follow-ups: clearer dead-ends and paper routing
+
+- `openfoam_read_source` now reports `foundIn` when the path exists in the other
+  scope (workspace vs install) and the hint says which `root=` to pass.
+- `openfoam_reconstruct` on a failed `reconstructPar` runs the log through
+  `openfoam_diagnose_error` and returns `diagnosis` + a cause-first hint.
+- `openfoam_read_paper`, `openfoam_pdf_text` and `openfoam_paper_extract`
+  describe which one to use for sections vs whole text vs tables/equations.
+- `openfoam_paper_extract`, `openfoam_call_graph`, `openfoam_experience_forget`
+  and `openfoam_learn_error_pattern` are routed in the paper-reproduction,
+  solver-development and self-evolution skills instead of relying on their
+  descriptions alone.
+
+### STL render folded into stl_inspect
+
+`openfoam_stl_render` did only a visual check, while `openfoam_stl_inspect`
+already reported the same bbox/volume/watertightness numbers for an existing STL.
+
+- `openfoam_stl_inspect(stl_path, …, render: true, azimuth?, elevation?, zoom?)`
+  adds the inline PNG to the numeric report — one tool instead of two.
+- `openfoam_stl_render` is removed (74 → 73 tools); the `openfoam-meshing` skill
+  and the registry test point at `openfoam_stl_inspect(render: true)`.
+
+### The workspace journal is human too: one `JOURNAL.md`, a case register and a research log
+
+`runbook.md` and `WORKSPACE.md ## Tasks` were removed as duplication, and after
+that nothing recorded *why* a decision was made: `cases/JOURNAL.md` records the
+mechanical events (identity, `dict_set` edits, runs), not the reasoning. The
+workspace journal `JOURNAL.md` now carries a `## Research log` section.
+
+- `openfoam_workspace_init` writes `JOURNAL.md` in the workspace root (mode, layout
+  map, research log) instead of `WORKSPACE.md`; `cases/JOURNAL.md` became
+  `cases/CASES.md` (the case register). A workspace with the old names is migrated
+  in place by `openfoam_workspace_init` (content untouched), `findWorkspaceRoot`
+  still accepts the legacy `WORKSPACE.md`, and the audit reports a leftover old
+  marker as `legacy-marker` (info).
+- New tool `openfoam_note(text, topic?, case_path?, series?)` appends one dated entry
+  to `## Research log`: what was asked, tried, learned, next — in human language.
+  The section is created when missing; the rest of the file is left untouched.
+- CORE.md: after every action that settles something (a decision, a failed
+  hypothesis, a verified port, a new test), check whether `JOURNAL.md` is missing
+  the entry and write it with `openfoam_note`.
+- `docs/workspace-layout.md`, `docs/design.md` and the skills follow the new names.
+
+### The critical tier asks only for a real code surface
+
+`dict_set` treated every `functions/*` and `libs` write as critical, so adding a
+plain `fieldMinMax` block asked for approval with the reason "(critical impact)"
+— a prompt that neither explained itself nor corresponded to any risk.
+
+- `functions`/`libs` stays critical only when the written text is a code surface:
+  a `#` directive (`#codeStream`, `#calc`, `#eval`, `#include…`), a `libs (...)`
+  entry naming a library that does not resolve in the installed OpenFOAM
+  (`FOAM_LIBBIN`, `FOAM_USER_LIBBIN`, `~/OpenFOAM/*/platforms/*/lib`), or a
+  `$`-variable path the check cannot resolve. A stock function object
+  (`libs ("libfieldFunctionObjects.so")`) is `high` — preview unless
+  `apply:true` — and applies without an approval prompt.
+- When the installed libraries cannot be probed `functions`/`libs` stay critical
+  conservatively.
+- The approval reason now states the cause: "critical: code directive
+  (#codeStream/#calc/#eval/#include)" or "critical: libs names \"libevil.so\",
+  which is not in the installed OpenFOAM".
+- `lib/impact.js` exports `libsSurface`, `libNamesIn`, `libFileCandidates` and
+  `criticalWhy`; `classifyImpact` takes `{ codeSurface, libsChecked }`.
+
+### A remote run started by hand is visible in the registry
+
+Cluster runs launched through `ssh + setsid + mpirun` never created a run record,
+so `openfoam_run_list` did not know about them and only the local
+`docs/runbook.md`/journal notes remembered them.
+
+- `openfoam_run_attach(casePath, site, pid|pgid, log, command, remoteCasePath)`
+  writes `<case>/.openfoam-runs/<id>.json` with `site`, `host`, `transport: ssh`,
+  `remoteCasePath`, `remoteLog` and the declared command; no SSH connection is
+  opened in this step.
+- External records start as `unverified` / `declaredStatus: running`; they never
+  use the local `pidAlive`, log reader or process-group signals.
+- `openfoam_remote_probe` (new) verifies a registered remote run over SSH when its
+  host is listed in the new `remoteHosts` config: fixed `kill -0`/`ps` liveness
+  checks and a bounded `tail -c` of `remoteLog`, no arbitrary remote commands.
+  It updates the record to `verified`/`statusSource: ssh-probe`, parses the log
+  for `running`/`success`/`failed`/`interrupted`, journals terminal states, and
+  refuses hosts outside `remoteHosts`, invalid hosts and local runs. New
+  `openfoam-remote-runs` skill (19th) covers cluster launch, attach, probe,
+  manual stop and the common detached-process/log pitfalls.
+- Tests: `test/remoteprobe.test.mjs` uses a fake `ssh` on PATH for running ->
+  success, allowlist refusal before ssh, and ssh failure leaving `unverified`.
+- `openfoam_run_list` finds registries in the session workspace as well as
+  `caseRoots`/cwd, shows `unverified` separately from `running`, and accepts
+  `casePath`, `site` and `limit` filters. `openfoam_solver_status` reports the
+  declared state; `openfoam_solver_stop` and `openfoam_run_watch` refuse remote
+  records instead of touching a same-numbered local PID or log.
+- Tests: attach an external run outside `caseRoots`, see it through the session
+  workspace in `run_list`/`solver_status`, filter unverified, and refuse local
+  stop/watch.
+
 ## v0.9.69
 
 ### A clone lands in the session workspace, not only in caseRoots

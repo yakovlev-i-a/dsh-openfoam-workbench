@@ -11,7 +11,7 @@ answer, so neither is "safe":
 | `dict_set` on `controlDict` output keys (`writeInterval`, `writeFormat`, …) | applies | organisational, visible in the log |
 | `dict_set` on `purgeWrite` | low for `0`, **preview** above 0 | it deletes older time directories |
 | `dict_set` on `0/*`, `fvSchemes`, `fvSolution`, `constant/*`, `deltaT`, `application`, anything unknown | **preview** (`applied: false`) until `apply: true` | can change physics or numerics |
-| `dict_set` on `controlDict` `libs` / `functions` | **approval** through the DSH user-approval seam, always (no config switch), fail-closed without an agent identity or an answerer | can execute code |
+| `dict_set` on `controlDict` `libs` / `functions` | **approval** through the DSH user-approval seam only when the written text is a code surface — a `#` directive (`#codeStream`, `#calc`, `#eval`, `#include…`) or a library that does not resolve in the installed OpenFOAM; a plain function object (`fieldMinMax` with `libs ("libfieldFunctionObjects.so")`) is **preview** (`high`), like any physics change | can execute code |
 
 `writeMode: impact | apply | preview` (Settings) overrides the default globally.
 `dict_set` edits **single-line entries**, at the top level (`deltaT`) or inside a

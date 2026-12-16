@@ -194,7 +194,8 @@ costs the whole body on every match, which is exactly what the catalog exists to
 | the job that streams a run | the DSH job registry (in-memory) | nothing: it is re-created by adoption |
 | usage counters | `~/.dsh/storages/openfoam-workbench/usage.json` | restarts, because a decision to delete a tool needs history |
 | experience cards | `~/.dsh/storages/openfoam-workbench/experience/` | updates of the package |
-| the workspace layout and its task history | `<workspace>/WORKSPACE.md` | a new session, a host restart, a package update |
+| the workspace layout, the mode and the research log | `<workspace>/JOURNAL.md` | a new session, a host restart, a package update |
+| the case register (identity, edits, runs per case) | `<workspace>/cases/CASES.md` | a new session, a host restart, a package update |
 | the package itself | `node_modules/<pkg>` | nothing: an update replaces the directory, which is why no state may live there |
 
 The rule behind all of it: **state goes outside the package and outside the case,
@@ -225,6 +226,16 @@ The user-facing contract that follows: the documented install line always resolv
 the newest release, the versioned tarball for a pinned install is byte-identical to
 its tag, and `CHANGELOG.md` names every behaviour change with the reproduction that
 justified it.
+
+## 7a. GitHub changes happen on request, not after every fix
+
+A change stays in the working tree while the task is in progress, and the local
+tests/checks are run against it. Changes accumulate between releases; one release
+collects a batch of fixes rather than triggering a new version for every commit. A
+passing check is not a release trigger: `git commit`, `git push`, tags, GitHub
+releases and the `market/index.json` pin are done only when the user explicitly asks
+for them. A bug fix is not published just because it is ready; its commit and release
+are a separate, user-requested step.
 
 ## 8. How this codebase is audited
 
@@ -341,3 +352,8 @@ recovered from the diff.
   model itself is a choice — which walls, what emissivity, a 2D `empty` set. A
   generator would encode one default and hide the differences between the flavours
   (`specularRadiation` exists in com only; `MarshakRadiation` is a `G` boundary).
+- **2026-12-15 — GitHub changes are user-requested.** Every fix had been turned into
+  a commit, tag and release as the closing step, which made the public history and
+  the stable URL move for work the user had not asked to publish yet. Development
+  stays in the working tree; commit, push, tag, release and the market-index pin
+  happen only on an explicit request.

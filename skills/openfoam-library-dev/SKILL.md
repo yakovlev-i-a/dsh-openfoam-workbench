@@ -16,7 +16,7 @@ with `LIB = …`; that is a case-local model, and the build recipe differs.
 ## The workspace
 On a fresh workspace call `openfoam_workspace_init(mode: "library")` first: the
 repository belongs in `src/`, its validation cases in `cases/`, and the layout is
-recorded in `WORKSPACE.md`.
+recorded in `JOURNAL.md`.
 
 ## Step 1 — read your own sources with the workbench
 

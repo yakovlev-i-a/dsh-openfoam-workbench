@@ -10,7 +10,7 @@ there while the session was somewhere else. Without a recorded layout every
 session sees a bare directory and invents its own tree; with the two conflated it
 filled somebody else's. That is the problem this file and the two
 `openfoam_workspace_*` tools exist to remove: the layout is created once, written
-into `WORKSPACE.md`, and then *read* by later sessions instead of re-decided.
+into `JOURNAL.md`, and then *read* by later sessions instead of re-decided.
 
 ## `cases/` is one level, and a study is a line in the journal
 
@@ -30,7 +30,7 @@ individual runs from. `openfoam_workspace_audit` reports a directory of cases in
 
 ## The two journals, and why they are checked
 
-`cases/JOURNAL.md` answers "what is this variant and why does it exist"; a directory
+`cases/CASES.md` answers "what is this variant and why does it exist"; a directory
 listing cannot. One section per case, **keyed by its path inside `cases/`**
 (`## zhang2014/gas_m15`, not `## gas_m15`, which collided with any top-level variant
 and could not be mapped back to a directory). The first three lines are the identity —
@@ -69,10 +69,10 @@ variant is cheap — a clone plus one override, not a new skeleton.
 
 ```text
 <workspace>/                 # the project root the user sets in DSH
-  WORKSPACE.md               # brief, layout map and mode (the marker) — declarative, no diary
+  JOURNAL.md                 # the marker: mode, layout map and the research log (decisions, findings, next)
   refs/                      # papers, code fragments, upstream libraries — the user's, never written
   cases/
-    JOURNAL.md               # what each case is, its role, its edits and its runs
+    CASES.md                 # the case register: what each case is, its role, its edits and its runs
     base/                    # the validated setup: role: mother, series: radiation
     rad-on/                  # a variant: clone of base + one dict_set override
     test-coarse/             # a cheap test run, same shape
@@ -119,7 +119,7 @@ The shared `scripts/` and `postprocessing/` stay in one place, so ten variants d
 not mean ten copies of the tooling. `openfoam_clean(cases: [...])` cleans the whole
 series in one dry run.
 
-### `cases/JOURNAL.md` is the map of the variants
+### `cases/CASES.md` is the map of the variants
 
 Ten variants are ten directories, and six months later nobody remembers why
 `rad-on-2` exists and how it differs from `rad-on`. The journal answers that with
@@ -140,15 +140,41 @@ the machine undo record stays in `<case>/.openfoam-changes/`, and the machine ha
 of a run stays in `<case>/.openfoam-runs/`. The journal is the human history, not a
 rollback or a liveness mechanism.
 
-### The run history lives in the journal, next to the edits
+### `JOURNAL.md` is the research journal: why a decision was made
+
+`cases/CASES.md` records what happened to a case; it cannot record **why**. The
+workspace `JOURNAL.md` (the same file that marks the workspace root and carries the
+mode and the layout map) has a `## Research log` section for the reasoning:
+
+- `openfoam_note(text, topic?, case_path?, series?)` appends one dated entry —
+  `### 2026-12-15 · loosely coupled CHT driver (series: zhang2014)` — with a
+  paragraph in human language: what was asked, what was tried, what was learned,
+  what is next. The section is created if the journal predates it; the rest of the
+  file is left byte-for-byte.
+- The log is for decisions, failed hypotheses, verified ports and new tests — not
+  for the mechanical events (`dict_set` and `run` lines) that already have a home
+  in `cases/CASES.md`. Putting the same event in both is the duplication that once
+  removed `WORKSPACE.md ## Tasks` and `runbook.md`.
+- The journal also stays the marker: `findWorkspaceRoot` looks for `JOURNAL.md` (or
+  the legacy `WORKSPACE.md`), and `mode:` is what the audit reads for `no-src`.
+- A workspace created before the rename is migrated in place by
+  `openfoam_workspace_init`: `WORKSPACE.md` → `JOURNAL.md` and
+  `cases/JOURNAL.md` → `cases/CASES.md`, content untouched, and the audit reports a
+  leftover old name as `legacy-marker`.
+
+### The run history lives in the register, next to the edits
 
 There is no separate run file. A finished run is one line in the case's own journal
 section, interleaved with the edits in the order they happened — the same case, the
 same place, one human history. Two halves still differ:
 
 - `<case>/.openfoam-runs/` is the **machine** half (`runId`, pid, log, verdict) the
-  run tools poll for liveness and read back for `openfoam_run_list`;
-- the `run …` line in `cases/JOURNAL.md` is the **human** half, which survives the
+  run tools poll for liveness and read back for `openfoam_run_list`; a run started
+  outside the plugin (ssh/cluster) is written here by `openfoam_run_attach` with
+  its `site`/`host`, `remoteLog`, `pid` and a declared `unverified` status — it is
+  never given a local PID check; `openfoam_remote_probe` replaces that with a
+  verified status from an allowlisted SSH probe;
+- the `run …` line in `cases/CASES.md` is the **human** half, which survives the
   case directory and records runs the plugin never saw — `openfoam_run_record` writes
   a cluster run with a `site:` tag, because a run launched on a cluster is the one a
   study most needs to remember and the one no local daemon knows about.
@@ -195,14 +221,15 @@ Classification is grounded, not guessed: `openfoam_solver_inspect` reads `Make/f
 and answers `kind: "library"` vs a solver; a directory with `system/controlDict` is a
 case; `detect` is reported by the tools as `detectedMode`.
 
-## The two tools
+## The three tools
 
 ```text
 openfoam_workspace_init(mode: "calculation")
 openfoam_workspace_audit()
+openfoam_note(text, topic?, case_path?, series?)
 ```
 
-- **`openfoam_workspace_init`** creates the skeleton, writes `WORKSPACE.md`, seeds
+- **`openfoam_workspace_init`** creates the skeleton, writes `JOURNAL.md`, seeds
   `postprocessing/figures.md`. It is
   idempotent and non-destructive: an existing file is kept, an existing `refs/` is
   not walked into, and a second call reports `markerCreated: false` and
@@ -210,12 +237,16 @@ openfoam_workspace_audit()
   leaves the tree alone.
 - **`openfoam_workspace_audit`** reports drift, never moves a file. Verdict
   `ok | warn | fail`.
+- **`openfoam_note`** appends a human-language entry to the workspace journal's
+  `## Research log` (the reasoning behind a decision or a finding, not a mechanical
+  event). Refuses with a hint when no `JOURNAL.md` exists.
 
 ### What audit reports
 
 | rule | severity | what it means |
 |---|---|---|
-| `no-marker` | warn | no `WORKSPACE.md`: the layout is unrecorded, a later session will invent one |
+| `no-marker` | warn | no `JOURNAL.md`: the layout is unrecorded, a later session will invent one |
+| `legacy-marker` | info | the workspace still carries `WORKSPACE.md`; `openfoam_workspace_init` renames it to `JOURNAL.md` |
 | `no-cases` | warn | no `cases/` directory |
 | `no-src` | warn | `mode` is `solver`/`library` but `src/` is missing |
 | `case-at-root` | warn | the workspace root is itself a case; variants and tooling cannot sit beside it |
@@ -225,8 +256,8 @@ openfoam_workspace_audit()
 | `case-role-mother-modified` | info | a case marked `role: mother` has changes recorded after the role was declared |
 | `cases-entry-not-a-case` | info | a stray directory in `cases/` without `system/controlDict` (a nested bundle is `cases-nested-series`, not this) |
 | `cases-nested-series` | warn | a directory inside `cases/` that holds cases: `cases/` is one level, grouping belongs in the journal (`series:`) |
-| `no-journal` | warn | `cases/` exists but `cases/JOURNAL.md` does not: nothing records what each variant is |
-| `case-not-journaled` | warn | a case in `cases/` with no section in `cases/JOURNAL.md` |
+| `no-journal` | warn | `cases/` exists but `cases/CASES.md` does not: nothing records what each variant is |
+| `case-not-journaled` | warn | a case in `cases/` with no section in `cases/CASES.md` |
 | `case-journal-stale` | warn | a section whose directory is gone: the journal describes a case that no longer exists |
 | `case-journal-no-purpose` | warn | a section whose `purpose:` is empty or a placeholder |
 | `postprocessing-file-undescribed` | warn | a file in `postprocessing/` (a picture, a CSV, a log, a script) that no `### <name>` entry describes |
@@ -234,7 +265,7 @@ openfoam_workspace_audit()
 
 `downloads/` (the paper fetcher), `.git`, `.gitignore`, `.openfoam-runs` and
 `README.md` are tolerated by name; anything else has to earn its place in
-`WORKSPACE.md`.
+`JOURNAL.md`.
 
 ## The guard: the layout as an invariant
 

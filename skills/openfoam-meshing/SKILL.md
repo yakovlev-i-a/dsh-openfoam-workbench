@@ -11,7 +11,7 @@ description: Go from STL geometry to an OpenFOAM mesh — inspect/render the STL
 
 ## Recipe
 1. `openfoam_stl_inspect(stl_path)` — triangles, bbox, watertightness, seeds.
-2. `openfoam_stl_render(stl_path)` — check normals/watertightness visually.
+2. `openfoam_stl_inspect(stl_path, render: true)` — numbers plus an inline PNG to check normals/watertightness visually.
 3. `openfoam_compute_first_layer(U_ref, L_ref, y_plus_target)` — get the first-layer thickness.
 4. `openfoam_mesh_plan(casePath, stl_path, domain=..., first_layer_thickness=...)` —
    `domain.type` is mandatory (external/internal/box).

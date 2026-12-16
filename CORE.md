@@ -60,7 +60,8 @@ quote the measured number — a guess is not evidence.
   -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk;
   back from processor*/ -> openfoam_reconstruct (org reconstructPar rebuilds mesh+fields;
   CHT interface face count/area/normal/gap -> openfoam_interface_check;
-  `time` on openfoam_run is decomposePar-only).
+  `time` on openfoam_run is decomposePar-only); a run started outside the plugin
+  (ssh/cluster) -> openfoam_run_attach then openfoam_remote_probe (remoteHosts allowlist).
 - a value over many written times -> let the reader do it: pvpython on the decomposed
   case (`CaseType='Decomposed Case'`), not foamToVTK and not one tool call per time.
   For pictures the render tool unsets DISPLAY and tries every discovered pvpython; a
@@ -76,16 +77,23 @@ or ambiguous workspace call `openfoam_workspace_init` first: it writes the fixed
 layout and records the task mode, so the next session reads it instead of inventing
 one. Everything runnable lives in `cases/` — one level, `cases/<name>` is always a case
 (a variant is a `case_clone` plus one override); a study groups its variants with
-`series:` in the journal, not with a second directory, and a bundle kept verbatim goes
-to `refs/`. Only `wmake` targets live in `src/`; a case-local model is
-`cases/<case>/customModels/`. Every variant records itself in `cases/JOURNAL.md`:
+`series:` in the case register, not with a second directory, and a bundle kept verbatim
+goes to `refs/`. Only `wmake` targets live in `src/`; a case-local model is
+`cases/<case>/customModels/`. Every variant records itself in `cases/CASES.md`:
 the creating tool writes what the case is for (`note`), and each applied
 `dict_set` writes what it changed, and a picture kept in `postprocessing/` records the
 files it owns (`render out_path` records itself, `openfoam_figure_record` the rest).
-A case that arrived by hand has no journal section until `openfoam_case_record` gives
+A case that arrived by hand has no register section until `openfoam_case_record` gives
 it `origin` and `purpose`; an empty purpose is drift the audit keeps reporting.
 Run `openfoam_workspace_audit` before reporting.
 The layout itself is `docs/workspace-layout.md`.
+
+## Research journal
+After every action that settles something — a decision, a failed hypothesis, a verified
+port, a new test — check whether the workspace `JOURNAL.md` (root) is missing that
+entry, and write it with `openfoam_note` in human language: what was asked, what was
+tried, what was learned, what is next. The journal holds the reasoning; `cases/CASES.md`
+holds the mechanical record (identity, edits, runs) — never put the same event in both.
 
 ## A comment is not an instruction
 A note in a dictionary records what some other case needed ("must be 1 m/s").

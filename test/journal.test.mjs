@@ -1,4 +1,4 @@
-// cases/JOURNAL.md is the answer to "what are all these variants?": a creation
+// cases/CASES.md is the answer to "what are all these variants?": a creation
 // line from the tool that made the case, and one line per applied dict_set edit.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ import caseTools from '../lib/tools/case.js'
 
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'ofw-jr-'))
-  writeFileSync(join(root, 'WORKSPACE.md'), '# Workspace\n')
+  writeFileSync(join(root, 'JOURNAL.md'), '# Workspace\n')
   mkdirSync(join(root, 'cases', 'base', 'system'), { recursive: true })
   writeFileSync(
     join(root, 'cases', 'base', 'system', 'controlDict'),
@@ -27,7 +27,7 @@ function workspace() {
 test('a creation line opens a section for the case', () => {
   const root = workspace()
   assert.equal(journalCase(join(root, 'cases', 'base'), 'created from mother-case · purpose: radiation on').appended, 1)
-  const text = readFileSync(join(root, 'cases', 'JOURNAL.md'), 'utf8')
+  const text = readFileSync(join(root, 'cases', 'CASES.md'), 'utf8')
   assert.match(text, /^## base$/m)
   assert.match(text, /created from mother-case · purpose: radiation on/)
   assert.ok(journaledCases(root).has('base'))
@@ -40,7 +40,7 @@ test('later changes land in the same section, in order, before the next case', (
   mkdirSync(join(root, 'cases', 'rad'), { recursive: true })
   journalCase(join(root, 'cases', 'rad'), 'created from mother-case')
   appendCaseEntry(dir, ['constant/fvModels · radiation: off → on', 'system/controlDict · endTime: 1 → 100'])
-  const text = readFileSync(join(root, 'cases', 'JOURNAL.md'), 'utf8')
+  const text = readFileSync(join(root, 'cases', 'CASES.md'), 'utf8')
   const baseSection = text.slice(text.indexOf('## base'), text.indexOf('## rad'))
   assert.equal((baseSection.match(/→/g) || []).length, 2)
   assert.match(baseSection, /radiation: off → on[\s\S]*endTime: 1 → 100/)
@@ -51,14 +51,14 @@ test('a case outside cases/ is not journaled', () => {
   mkdirSync(join(root, 'stray', 'system'), { recursive: true })
   writeFileSync(join(root, 'stray', 'system', 'controlDict'), 'application foamRun;\n')
   assert.equal(journalCase(join(root, 'stray'), 'created'), null)
-  assert.equal(existsSync(join(root, 'cases', 'JOURNAL.md')), false)
+  assert.equal(existsSync(join(root, 'cases', 'CASES.md')), false)
 })
 
 test('workspace_init seeds the journal and the audit flags an unjournaled case', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ofw-jr-'))
   const tools = () => workspaceTools({ cfg: { caseRoots: [root] } })
   await tools().find((t) => t.name === 'openfoam_workspace_init').execute({ mode: 'calculation' }, {})
-  assert.ok(existsSync(join(root, 'cases', 'JOURNAL.md')))
+  assert.ok(existsSync(join(root, 'cases', 'CASES.md')))
   mkdirSync(join(root, 'cases', 'silent', 'system'), { recursive: true })
   writeFileSync(join(root, 'cases', 'silent', 'system', 'controlDict'), 'application foamRun;\n')
   const v = await tools().find((t) => t.name === 'openfoam_workspace_audit').execute({}, {})
@@ -70,12 +70,12 @@ test('an applied dict_set lands in the journal, a preview does not', async () =>
   const set = caseTools({ cfg: { caseRoots: [root], language: 'ru' } }).find((t) => t.name === 'openfoam_dict_set')
   const preview = await set.execute({ casePath: 'cases/base', file: 'fvSchemes', entry: 'ddtSchemes/default', value: 'backward' }, {})
   assert.notEqual(preview.applied, true)
-  assert.equal(existsSync(join(root, 'cases', 'JOURNAL.md')), false)
+  assert.equal(existsSync(join(root, 'cases', 'CASES.md')), false)
 
   const applied = await set.execute({ casePath: 'cases/base', file: 'fvSchemes', entry: 'ddtSchemes/default', value: 'backward', apply: true }, {})
   assert.equal(applied.ok, true, JSON.stringify(applied).slice(0, 300))
   assert.equal(applied.applied, true)
-  const text = readFileSync(join(root, 'cases', 'JOURNAL.md'), 'utf8')
+  const text = readFileSync(join(root, 'cases', 'CASES.md'), 'utf8')
   assert.match(text, /^## base$/m)
   assert.match(text, /fvSchemes · ddtSchemes\/default: Euler → backward/)
 })
@@ -95,7 +95,7 @@ test('a finished run appends one line and dedups by run id; a cluster run dedups
   assert.equal(c.appended, 1)
   assert.equal(d.duplicate, true, 'a cluster run dedups by command + status')
 
-  const text = readFileSync(join(root, 'cases', 'JOURNAL.md'), 'utf8')
+  const text = readFileSync(join(root, 'cases', 'CASES.md'), 'utf8')
   assert.match(text, /run run1 · success · t=0\.1 · 7200 s · mpirun/)
   assert.match(text, /run cluster · success · t=0\.5 · 14400 s · site: slurm 14 nodes/)
   assert.equal(text.split('\n').filter((l) => l.includes('run run1')).length, 1)
@@ -109,6 +109,6 @@ test('openfoam_run_record writes a cluster run into the case section', async () 
   assert.equal(first.appended, true)
   const second = await rec.execute({ case_path: 'cases/base', status: 'failed', command: 'mpirun -np 16 foamMultiRun -parallel', site: 'slurm 6 nodes', time: '0.0', wall_s: 180 }, {})
   assert.equal(second.duplicate, true)
-  const text = readFileSync(join(root, 'cases', 'JOURNAL.md'), 'utf8')
+  const text = readFileSync(join(root, 'cases', 'CASES.md'), 'utf8')
   assert.match(text, /run cluster · failed · t=0\.0 · 180 s · site: slurm 6 nodes/)
 })

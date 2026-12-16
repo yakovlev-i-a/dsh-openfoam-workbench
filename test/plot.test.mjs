@@ -23,7 +23,7 @@ function mount(root) {
 
 function makeWorkspace() {
   const root = mkdtempSync(join(tmpdir(), 'ofwb-plot-'))
-  writeFileSync(join(root, 'WORKSPACE.md'), '# workspace\n')
+  writeFileSync(join(root, 'JOURNAL.md'), '# workspace\n')
   mkdirSync(join(root, 'postprocessing'), { recursive: true })
   writeFileSync(join(root, 'postprocessing/cd.dat'), '# Time Cd Cl\n0 0.0 0.20\n1 0.1 0.15\n2 0.4 0.05\n')
   writeFileSync(join(root, 'postprocessing/cl.dat'), '# Time Cl\n0 0.20\n1 0.15\n2 0.05\n')
