@@ -94,9 +94,11 @@ test('openfoam_run_attach registers a remote run as unverified and run_list find
     const stop = await tools.openfoam_solver_stop.execute({ run_id: r.runId }, exec)
     assert.equal(stop.ok, false)
     assert.match(stop.error, /local stop cannot signal/)
+    // run_watch on a remote record polls the host; without the host in
+    // remoteHosts the probe refuses before any ssh call.
     const watch = await tools.openfoam_run_watch.execute({ run_id: r.runId }, exec)
     assert.equal(watch.ok, false)
-    assert.match(watch.error, /log is not checked locally/)
+    assert.match(watch.error, /not in remoteHosts/)
   } finally {
     resetSessionCwd()
     rmSync(session, { recursive: true, force: true })

@@ -1,13 +1,13 @@
 # OpenFOAM Workbench (dsh-openfoam-workbench)
 
-A native **DeepSeek Harness** plugin for OpenFOAM: 74 tools and 19 on-demand
+A native **DeepSeek Harness** plugin for OpenFOAM: 77 tools and 19 on-demand
 skills for case setup, inspection, meshing, solver development, multi-region CHT
 runs, durable background jobs, off-screen renders, paper reproduction and an
 experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.69 · 74 tools · 19 skills** · validated on **OpenFOAM 14**
+**v0.9.69 · 77 tools · 19 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -94,7 +94,7 @@ and looks for ParaView in `/opt` and on `PATH`.
 
 Everything is editable from **Settings → Plugins → OpenFOAM Workbench → configure**
 once DSH has mounted the plugin (`lib/settings-schema.js` exports a native
-schemastery `Config`: `foamRoots`, `allowedReadRoots`, `remoteHosts`, `paraviewPython`, `language`, `scaleAskAbove`,
+schemastery `Config`: `foamRoots`, `allowedReadRoots`, `remoteHosts`, `remoteControl`, `paraviewPython`, `language`, `scaleAskAbove`,
 `logTailBytes`, `writeMode`, `enforceToolRouting`, `enforceWorkspaceLayout`, `escalationAuthority`,
 `extraCommands`, …). A field appears there only if it is marked volatile — DSH
 commits a form save into the running reference and the plugin reads it on the
@@ -140,9 +140,11 @@ defaultDistribution: org
   durable async runs (`run_solver_async` → `run_list` / `solver_status` /
   `run_watch`, and a harness job whose `End` wakes the agent; a run that stops
   writing closes its job with a diagnosis after `closeStalledAfterMinutes`; a
-  remote run started by hand is registered with `run_attach`, and
-  `remote_probe` checks its remote PID/process group and log over an allowlisted
-  SSH host), progress, ETA and
+  remote runs: `remote_sync` (rsync up/down), `remote_run` (detached `setsid`
+  launch + registration), `remote_probe` / `run_watch` (status and log over SSH),
+  `remote_stop`; a hand-started run is registered with `run_attach`;
+  `remoteControl` = off | ask | allow gates mutations on top of the `remoteHosts`
+  allowlist), progress, ETA and
   the final verdict (`solve_verify`), meshing (STL → blockMesh/snappy → checkMesh), renders (inline
   PNG, multi-region, saved frames recorded in `figures.md`), table plots (`openfoam_plot`: .dat/.csv →
   PNG + generic script + JSON data, one `figures.md` entry; `compare_series` for RMS, bias and

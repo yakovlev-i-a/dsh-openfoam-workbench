@@ -58,10 +58,9 @@ quote the measured number — a guess is not evidence.
   wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
   openfoam_lts_report; STL -> openfoam_stl_generate; every patch typed `patch`
   -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk;
-  continue from a written time -> openfoam_case_restart; back from processor*/ -> openfoam_reconstruct (org reconstructPar rebuilds mesh+fields;
-  CHT interface face count/area/normal/gap -> openfoam_interface_check;
-  `time` on openfoam_run is decomposePar-only); a run started outside the plugin
-  (ssh/cluster) -> openfoam_run_attach then openfoam_remote_probe (remoteHosts allowlist).
+  continue from a written time -> openfoam_case_restart; back from processor*/ -> openfoam_reconstruct (rebuilds mesh+fields;
+  CHT interface -> openfoam_interface_check; `time` on openfoam_run is decomposePar-only);
+  remote: openfoam_remote_sync/run/stop, hand-started -> openfoam_run_attach + openfoam_remote_probe (remoteHosts, remoteControl).
 - a value over many written times -> let the reader do it: pvpython on the decomposed
   case (`CaseType='Decomposed Case'`), not foamToVTK and not one tool call per time.
   For pictures the render tool unsets DISPLAY and tries every discovered pvpython; a

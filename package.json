@@ -3,7 +3,7 @@
   "version": "0.9.69",
   "private": true,
   "type": "module",
-  "description": "OpenFOAM workbench for DeepSeek Harness: 74 tools (env, solvers, meshing, multi-region runs, remote-run registry and SSH probe, renders, plots, comparisons, CHT interfaces, papers, experience) and 19 on-demand CFD skills.",
+  "description": "OpenFOAM workbench for DeepSeek Harness: 77 tools (env, solvers, meshing, multi-region runs, remote-run registry and SSH probe, renders, plots, comparisons, CHT interfaces, papers, experience) and 19 on-demand CFD skills.",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",

@@ -1,5 +1,24 @@
 ## Unreleased
 
+### Remote runs: sync, launch, watch, stop
+
+- New tools behind two gates — host in `remoteHosts` and `remoteControl`
+  (`off` | `ask` default | `allow`; `ask` goes through DSH approval and fails
+  closed without it):
+  - `openfoam_remote_sync`: rsync the case up (artefacts excluded) or chosen
+    paths down (`postProcessing`, a log, a time directory);
+  - `openfoam_remote_run`: detached `setsid bash -lc` launch on the host
+    (remote bashrc, optional `libPaths`, optional `decomposePar -allRegions`),
+    registers the run with host/pid/pgid/remoteLog;
+  - `openfoam_remote_stop`: SIGTERM to the process group, then SIGKILL;
+  - `openfoam_run_watch` on a remote record now polls the host over SSH and
+    caches the fetched tail as `logFile`; `openfoam_run_list(probe: true)`
+    refreshes every remote run in one call; `openfoam_remote_probe` keeps the
+    fetched log beside the record and reports `file`/`endTime` like a local run.
+- The `openfoam-remote-runs` skill documents the managed loop and keeps the
+  manual recipe for schedulers / `remoteControl: off`.
+- Tool count 74 -> 77; tests: test/remote-control.test.mjs (9).
+
 ### openfoam_case_restart: continue a run from a written time
 
 - New tool `openfoam_case_restart`: copies system/ and constant/, puts the fields

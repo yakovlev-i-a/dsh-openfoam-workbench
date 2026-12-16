@@ -1,6 +1,6 @@
 ---
 name: openfoam-remote-runs
-description: Use when an OpenFOAM job executes on another machine or cluster over SSH — launch it detached with setsid/nohup or a scheduler, register via openfoam_run_attach, and confirm state and log with openfoam_remote_probe using configured remoteHosts; local execution and CHT dictionaries belong elsewhere.
+description: Use when an OpenFOAM job runs on another machine or cluster over SSH — sync the case (openfoam_remote_sync), launch detached (openfoam_remote_run), watch/stop over SSH (openfoam_remote_probe, openfoam_run_watch, openfoam_remote_stop) or register a hand-started run with openfoam_run_attach; needs remoteHosts and remoteControl. Local execution and CHT dictionaries belong elsewhere.
 ---
 
 # openfoam-remote-runs
@@ -22,7 +22,26 @@ description: Use when an OpenFOAM job executes on another machine or cluster ove
    not shared, copy it first (`rsync -a --exclude '.openfoam-runs' ...`) and use
    the remote path in the commands below. Never point two writers at one case.
 
-## 2. Launch on the remote host
+## 2. Managed workflow (remoteControl = ask or allow)
+When the host is in `remoteHosts` and `remoteControl` is `ask` (approval per
+operation) or `allow`, the plugin does the whole loop; it also keeps the run in
+the registry, so `openfoam_run_list` and `openfoam_run_watch` see it:
+
+```text
+openfoam_remote_sync(casePath, host, remoteDir)                       # up: case skeleton
+openfoam_remote_run(casePath, host, remoteDir, command, bashrc,
+  decompose: true, libPaths: ['/remote/lib'])                          # launch + register
+openfoam_run_watch(run_id, timeout_s)                                  # polls over SSH
+openfoam_remote_sync(casePath, host, remoteDir, direction: 'down',
+  paths: ['postProcessing', 'log.foamMultiRun.<tag>'])                 # results back
+```
+`openfoam_remote_stop(run_id)` sends SIGTERM to the process group, then SIGKILL
+after a grace wait, and marks the record `stopped`. `openfoam_run_list(probe: true)`
+refreshes every remote run in one call (a table of hosts, liveness, last Time).
+With `remoteControl: off`, or `ask` with no approval service mounted (fail-closed),
+the tools refuse before any SSH call and name what to change in Settings.
+
+## 2a. Manual launch (when remoteControl is off, or a scheduler is used)
 Start `mpirun` detached, redirecting stdout/stderr to a log, and record the
 leader PID (and normally its process group, which equals its PID when started
 with `setsid`):
@@ -81,11 +100,12 @@ still record a terminal line manually if you stop the run outside the tool.
 a probe it stays `unverified`.
 
 ## 4. Stop or finish
-- Stop a remote run on its host with `ssh <host> 'kill -TERM -<pgid>'` (or the
-  scheduler's `scancel`), then probe again to confirm `interrupted`/`stopped`.
-- The local `openfoam_solver_stop` never signals a remote PID; `openfoam_run_watch`
-  never reads a remote log. Use `openfoam_remote_probe` for both the status and
-  the log tail.
+- Prefer `openfoam_remote_stop(run_id)`; without it (remoteControl off, or a
+  scheduler job) stop on the host with `ssh <host> 'kill -TERM -<pgid>'` (or
+  `scancel`), then probe again to confirm `interrupted`/`stopped`.
+- The local `openfoam_solver_stop` never signals a remote PID. `openfoam_run_watch`
+  on a remote record polls the host over SSH and caches the fetched tail as
+  `logFile` for `openfoam_solve_verify`.
 - To judge the full run, bring the log down (`scp <host>:/remote/case/log.run
   <local case>/log.run`), pass it to `openfoam_solve_verify`, then reconstruct
   or fetch only the needed fields.
@@ -104,5 +124,9 @@ a probe it stays `unverified`.
 - **Local case vs remote case**: a local `0/` or `constant/` edit is not on the
   remote host unless the filesystem is shared or you synced it. Keep
   `remoteCasePath` truthful.
+- **`remoteControl: ask` without the approval service**: the tool fails closed
+  (`approval service is not mounted`). Set `remoteControl: allow` in Settings for
+  unattended use, or run the command by hand and register it with
+  `openfoam_run_attach`.
 - **`BatchMode=yes` fails on a new host**: accept the host key once interactively
   (`ssh <host> true`), then re-run the probe; the plugin will not prompt.

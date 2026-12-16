@@ -256,6 +256,21 @@
       "parameters": "c1315a1e564a4426"
     },
     {
+      "name": "openfoam_remote_run",
+      "description": "85b852b6df8fac30",
+      "parameters": "3367b08aa3d4861f"
+    },
+    {
+      "name": "openfoam_remote_stop",
+      "description": "3f62dd336ce3b4c5",
+      "parameters": "9675e80b8f326e5c"
+    },
+    {
+      "name": "openfoam_remote_sync",
+      "description": "dba18c2367efe824",
+      "parameters": "d56230dc6782b06c"
+    },
+    {
       "name": "openfoam_render",
       "description": "36673ba820bb53dd",
       "parameters": "941d075a3c299969"
@@ -278,7 +293,7 @@
     {
       "name": "openfoam_run_list",
       "description": "58f1faee124dbf29",
-      "parameters": "0d586ee28fc6a575"
+      "parameters": "d8210fc79a76605b"
     },
     {
       "name": "openfoam_run_record",
@@ -375,7 +390,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "f8d2f89e14436cf9"
+    "text": "86892bdcdddf7c4f"
   },
   "skills": [
     {
@@ -428,7 +443,7 @@
     },
     {
       "name": "openfoam-remote-runs",
-      "description": "6267a2dc54aac446"
+      "description": "ebf8b308e1e8f339"
     },
     {
       "name": "openfoam-schemes",

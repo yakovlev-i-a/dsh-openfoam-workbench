@@ -14,6 +14,28 @@ arrive as argv / positional parameters, never as text spliced into the script, s
 a path with quotes or backticks cannot become shell code; children get `stdin:
 ignore`; the source tools only read the OpenFOAM installation.
 
+## Remote hosts
+
+Two config keys decide what may happen over SSH:
+
+- `remoteHosts` — an allowlist of exact host names (`amd2`, `user@host`). An
+  empty list means no SSH call at all. Probes (`openfoam_remote_probe`) run only
+  fixed read-only commands on an allowlisted host, with `BatchMode=yes` and a
+  timeout, and every path is shell-quoted.
+- `remoteControl` — `off` | `ask` (default) | `allow`. `ask` routes every
+  mutating remote operation (`openfoam_remote_sync`, `openfoam_remote_run`,
+  `openfoam_remote_stop`) through the DSH approval seam and **fails closed**
+  when the approval service or the agent identity is missing; `allow` runs it
+  without the prompt; `off` refuses. The host must still be in `remoteHosts`.
+  `rsync` runs with an explicit `-e "ssh -o BatchMode=yes …"`; a launch command
+  passes the same whitelist and shell-metacharacter gate as a local run and is
+  wrapped in a static `setsid bash -lc` script; the launched process group id is
+  the reported PID, so `openfoam_remote_stop` kills exactly that group.
+
+Ownership of the remote machine — the user's SSH keys, scheduler quotas and
+setup — stays with the user. `remoteControl: ask` is the default so a session
+cannot change another machine without a human in the loop.
+
 ## What these gates do not cover
 
 The write policy applies to *this plugin's tools*. An agent with generic
