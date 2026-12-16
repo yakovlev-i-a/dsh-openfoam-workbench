@@ -1,6 +1,6 @@
 {
   "name": "@yakovlev-i-a/dsh-openfoam-workbench",
-  "version": "0.9.69",
+  "version": "0.9.70",
   "private": true,
   "type": "module",
   "description": "OpenFOAM workbench for DeepSeek Harness: 72 tools (env, solvers, meshing, multi-region runs, remote-run registry and SSH probe, renders, plots, comparisons, CHT interfaces, papers, experience) and 19 on-demand CFD skills.",

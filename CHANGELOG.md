@@ -1,4 +1,4 @@
-## Unreleased
+## v0.9.70
 
 ### Tool surface audit: 78 -> 72 tools, CORE back under budget
 
