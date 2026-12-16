@@ -58,7 +58,7 @@ quote the measured number — a guess is not evidence.
   wait -> openfoam_run_watch; "did the gas really advance?" (LTS) ->
   openfoam_lts_report; STL -> openfoam_stl_generate; every patch typed `patch`
   -> openfoam_patch_set_type; VTK for ParaView (which file is which time) -> openfoam_vtk;
-  back from processor*/ -> openfoam_reconstruct (org reconstructPar rebuilds mesh+fields;
+  continue from a written time -> openfoam_case_restart; back from processor*/ -> openfoam_reconstruct (org reconstructPar rebuilds mesh+fields;
   CHT interface face count/area/normal/gap -> openfoam_interface_check;
   `time` on openfoam_run is decomposePar-only); a run started outside the plugin
   (ssh/cluster) -> openfoam_run_attach then openfoam_remote_probe (remoteHosts allowlist).

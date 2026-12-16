@@ -1,13 +1,13 @@
 # OpenFOAM Workbench (dsh-openfoam-workbench)
 
-A native **DeepSeek Harness** plugin for OpenFOAM: 73 tools and 19 on-demand
+A native **DeepSeek Harness** plugin for OpenFOAM: 74 tools and 19 on-demand
 skills for case setup, inspection, meshing, solver development, multi-region CHT
 runs, durable background jobs, off-screen renders, paper reproduction and an
 experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.69 · 73 tools · 19 skills** · validated on **OpenFOAM 14**
+**v0.9.69 · 74 tools · 19 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -135,7 +135,7 @@ defaultDistribution: org
 ## What you get
 
 - **Tools** (`openfoam_*`, 74): env/version, tutorials, copy a case or a series
-  (`case_clone`), the workspace skeleton that stops a session inventing its own
+  (`case_clone`), snapshot a written time into a new case (`case_restart`), the workspace skeleton that stops a session inventing its own
   tree (`workspace_init` + `workspace_audit`), the workspace journal and research log (`journal` at the root, `note` appends a decision), the case register that says what each variant is and which files a picture owns (`case_record`, `figure_record`), solver clone/build/smoke,
   durable async runs (`run_solver_async` → `run_list` / `solver_status` /
   `run_watch`, and a harness job whose `End` wakes the agent; a run that stops

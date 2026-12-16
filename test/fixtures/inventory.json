@@ -26,6 +26,11 @@
       "parameters": "75fd377a57880af6"
     },
     {
+      "name": "openfoam_case_restart",
+      "description": "984412ade97a58d5",
+      "parameters": "8d209ba1b8fb004f"
+    },
+    {
       "name": "openfoam_case_scaffold",
       "description": "f282234e2d31d750",
       "parameters": "80718ebf4cc6113d"
@@ -370,7 +375,7 @@
     "name": "openfoam-workbench:core",
     "order": 250,
     "interpolate": false,
-    "text": "40171241be419b28"
+    "text": "f8d2f89e14436cf9"
   },
   "skills": [
     {

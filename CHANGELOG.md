@@ -1,5 +1,17 @@
 ## Unreleased
 
+### openfoam_case_restart: continue a run from a written time
+
+- New tool `openfoam_case_restart`: copies system/ and constant/, puts the fields
+  written at a chosen time into 0/ (per region for a multi-region case), sets
+  controlDict startTime, optionally rewrites a patch boundary condition
+  (`bc: [{region?, field, patch, type, value?}]` — only the type word and value
+  change, the rest of the block stays), and records the origin in
+  cases/CASES.md. A mesh inside the chosen time (AMR) becomes the case mesh;
+  `regions` takes a subset; `reconstruct: true` runs reconstructPar -time <t>
+  when the serial time is missing but processor*/<time> exists.
+- Tests: test/restart.test.mjs (6), tool count 73 -> 74.
+
 ### Field-report fixes: custom libraries, clone times, plot fallback
 
 - `openfoam_check`: a patch type no stock build knows is an **info** finding when
