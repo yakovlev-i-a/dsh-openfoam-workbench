@@ -9,10 +9,12 @@ the prompt.
   `foamFile` and every other `.foam` in `foamFiles`, and `check` warns about a
   stray `case.foam` — the usual souvenir of a case copied from an older one, or of
   a render helper an older build wrote into the case directory.
-- **Relative paths** — a relative `casePath` resolves against the first
-  `caseRoots` entry (the session working directory is only the fallback when
-  `caseRoots` is empty); absolute paths always work. Run records and logs live in
-  `<case>/.openfoam-runs` unless `runsDir` pins a directory.
+- **Relative paths** — a relative `casePath` resolves against the session
+  workspace (the working directory DSH reports for the session); only when DSH
+  reports no directory does it fall back to the first `caseRoots` entry. Absolute
+  paths always work, and `caseRoots` entries are also searched for runs and used
+  as containment roots. Run records and logs live in `<case>/.openfoam-runs`
+  unless `runsDir` pins a directory.
 - **Geometry-scale gate** — `mesh_plan` and `check` compare the bounding box with
   `scaleAskAbove` (default `0.1` m). Above it the result carries a
   language-neutral `needs_input` payload (`{kind, ask, data, options: [{id,
@@ -94,7 +96,7 @@ uniform sample line `type lineUniform` (v13 and earlier: `type uniform`).
 ## Copying and cleaning a series
 
 `openfoam_case_clone` duplicates a case — the mother of a series, a reference
-run, a colleague's case — from anywhere readable into `caseRoots[0]`, carrying
+run, a colleague's case — from anywhere readable into the session workspace (or the first `caseRoots` entry when DSH reports none), carrying
 `0/`, `constant/` and `system/` and never `processor*`, `.openfoam-runs`, `VTK`
 or logs; `times: true` adds the numeric time directories and `postProcessing/`.
 `openfoam_clean` takes `cases: [...]` for the whole series: one dry run, one
