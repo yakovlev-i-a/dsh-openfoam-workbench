@@ -1,3 +1,15 @@
+## Unreleased
+
+### openfoam_note: an explicit root and an honest "no working directory" error
+
+- When DSH reports no working directory, `openfoam_note` no longer falls back to
+  the host process cwd and fails with a misleading `no workspace journal: /home/...`.
+  It now says exactly that the session directory is unknown and asks for `root=`
+  or `case_path=`.
+- `openfoam_note` gained a `root` parameter: name the workspace directory
+  directly when the session directory is not reported (or the note must land in
+  a different workspace). `resolveWorkspaceRoot` now returns `sessionKnown`.
+
 ## v0.9.70
 
 ### Tool surface audit: 78 -> 72 tools, CORE back under budget

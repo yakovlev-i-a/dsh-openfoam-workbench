@@ -11,7 +11,7 @@ import { detectWorkspaceMode, evaluateWorkspaceCall } from '../lib/workspacelib.
 import { appendCaseEntry } from '../lib/journal.js'
 import { apply } from '../lib/index.js'
 import { findWorkspaceRoot } from '../lib/workspacepaths.js'
-import { setSessionCwd } from '../lib/runtime.js'
+import { resetSessionCwd, setSessionCwd } from '../lib/runtime.js'
 
 // The session workspace comes from DSH's workingDirectory service; in tests the
 // runtime setter stands in for it.
@@ -277,4 +277,31 @@ test('findWorkspaceRoot sees both the current journal and the legacy marker', ()
     writeFileSync(join(root, name), '# x\n')
     assert.equal(findWorkspaceRoot(join(root, 'cases', 'x')), root, name)
   }
+})
+
+test('openfoam_note names the workspace when DSH reported no working directory', async () => {
+  // No session cwd, and no workingDirectory service -> the host cwd fallback is
+  // a guess the tool must not silently write through.
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  writeFileSync(join(root, 'JOURNAL.md'), '# Workspace\n\nmode: calculation\n\n## Research log\n')
+  const note = workspaceTools({ cfg: {}, getCwd: async () => null }).find((t) => t.name === 'openfoam_note')
+  resetSessionCwd()
+  const r = await note.execute({ text: 'where does this land?' }, {})
+  assert.equal(r.ok, false)
+  assert.match(r.error, /DSH reported no working directory/)
+  assert.match(r.hint, /root=<workspace dir>|case_path=/)
+  // With an explicit root it lands in the right journal.
+  const ok = await note.execute({ text: 'landed by root', root }, {})
+  assert.equal(ok.ok, true, JSON.stringify(ok))
+  assert.match(readFileSync(join(root, 'JOURNAL.md'), 'utf8'), /landed by root/)
+})
+
+test('openfoam_note accepts an explicit root outside the session cwd', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ofw-ws-'))
+  writeFileSync(join(root, 'JOURNAL.md'), '# Workspace\n\n## Research log\n')
+  const other = mkdtempSync(join(tmpdir(), 'ofw-other-'))
+  const note = workspaceTools({ cfg: { ...cwdOf(other) } }).find((t) => t.name === 'openfoam_note')
+  const r = await note.execute({ text: 'explicit root wins', root }, {})
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.match(readFileSync(join(root, 'JOURNAL.md'), 'utf8'), /explicit root wins/)
 })
