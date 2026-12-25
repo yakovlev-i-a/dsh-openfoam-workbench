@@ -1,4 +1,23 @@
-## Unreleased
+## v0.9.71
+
+### Session workspace is found even when workingDirectory mounts later
+
+`cwdGetter` looked up DSH's optional `workingDirectory` service once at plugin
+mount and cached the result. When that service mounts after this plugin (boot
+order), the lookup returned `undefined` and every relative path for the whole
+session fell back to the host process cwd — on a DSH server started from
+`/home/<user>`, `openfoam_read_source(root="workspace")` looked for
+`/home/<user>/src/...` instead of the project the session was actually in.
+
+- The service is resolved on every call, so a late-mounting or replaced
+  `workingDirectory` is picked up; fallback to process cwd remains only for a
+  host that genuinely reports no directory.
+- Regression test: `workingDirectory` is absent at `apply` time and appears
+  before the first tool call; `openfoam_read_source(root="workspace")` reads the
+  session directory.
+- Existing `caseRoots` config is gone in this version, so the wrong fallback was
+  visible directly as the host home directory; the fix needs a DSH restart to
+  load the new module in a running process.
 
 ### openfoam_note: an explicit root and an honest "no working directory" error
 
@@ -9,6 +28,13 @@
 - `openfoam_note` gained a `root` parameter: name the workspace directory
   directly when the session directory is not reported (or the note must land in
   a different workspace). `resolveWorkspaceRoot` now returns `sessionKnown`.
+
+### README documents the workspace layout
+
+- A new "Workspace layout" section maps the fixed skeleton (JOURNAL.md, cases/,
+  src/, refs/, scripts/, postprocessing/, dist/) and links
+  `docs/workspace-layout.md`, which carries the reasons and the audit invariants;
+  the doc page is also added to the "The details" table.
 
 ## v0.9.70
 

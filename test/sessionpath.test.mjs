@@ -6,7 +6,7 @@
 // session, else the process cwd. These tests pin that order.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resetSessionCwd, resolveCase, resolveCaseInfo, setSessionCwd } from '../lib/runtime.js'
@@ -83,5 +83,29 @@ test('workspace_init writes into the session directory', async () => {
   assert.equal(out.ok, true, JSON.stringify(out))
   assert.equal(out.root, session)
   assert.ok(existsSync(join(session, 'JOURNAL.md')), 'the marker landed in the session directory')
+  resetSessionCwd()
+})
+
+test('the workingDirectory service is resolved lazily when it mounts after the plugin', async () => {
+  const { apply } = await import('../lib/index.js')
+  const session = mk('late')
+  mkdirSync(join(session, 'src'), { recursive: true })
+  writeFileSync(join(session, 'src', 'late.C'), '// late-mounted service\n')
+  const tools = {}
+  let available = false
+  apply({
+    systemPrompt: { section() {} },
+    skills: { register() {} },
+    tools: { register: (t) => { tools[t.name] = t } },
+    on: () => {},
+    get: (name) => (name === 'workingDirectory' && available ? { ensure: async () => session } : undefined),
+  }, { enforceToolRouting: 'off', enforceWorkspaceLayout: 'off' })
+  // DSH may mount workingDirectory after this plugin: the lookup at apply time
+  // returns undefined, but the next tool call must see the service and the
+  // session directory instead of falling back to the host process cwd.
+  available = true
+  const r = await tools.openfoam_read_source.execute({ path: 'src/late.C', root: 'workspace' }, { agent: { id: 'late-1' } })
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.equal(r.path, join(session, 'src', 'late.C'))
   resetSessionCwd()
 })

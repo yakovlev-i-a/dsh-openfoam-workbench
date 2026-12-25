@@ -7,7 +7,7 @@ experience library. The agent gets one surface — a thin always-on core prompt
 (`CORE.md`), procedural skills, and tools that enforce the conventions instead of
 asking the model to remember them.
 
-**v0.9.70 · 72 tools · 19 skills** · validated on **OpenFOAM 14**
+**v0.9.71 · 72 tools · 19 skills** · validated on **OpenFOAM 14**
 (org) and **v2606** (com) with **ParaView 6.2** · in the
 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/yakovlev-i-a/dsh-openfoam-workbench/)
 catalog. Pre-1.0: tools and on-disk conventions may still change between minor
@@ -207,6 +207,26 @@ defaultDistribution: org
   slot registry the seat is simply not registered and the tool accent above keeps
   working.
 
+## Workspace layout
+
+A workspace is one fixed tree, materialised by `openfoam_workspace_init` and
+checked by `openfoam_workspace_audit`. The shape of the thing decides the folder,
+not the wording of the task:
+
+| path | what goes there |
+|---|---|
+| `JOURNAL.md` | the workspace map, the mode, and the research log (decisions, findings) |
+| `cases/<name>/` | every runnable case and variant, one level; `cases/CASES.md` is the case register |
+| `src/<name>/` | only wmake targets (solver / library repositories), in code modes |
+| `refs/` | papers, code fragments, upstream libraries, a byte-identical donor case — never written |
+| `scripts/` | shared helpers (sweep drivers, pvpython, comparisons), not per-case copies |
+| `postprocessing/` | figures; `figures.md` records each file's case, time, field and caveat |
+| `dist/` | packages handed over (archives), generated, never edited |
+
+The reasons and the invariants — why `cases/` stays flat, why the journals are
+checked, what a `role: mother` means — are in
+[docs/workspace-layout.md](./docs/workspace-layout.md).
+
 ## Tested on
 
 `support: full` is a measurement, not a claim: the golden cases in `test/golden/`
@@ -257,6 +277,7 @@ The long parts live in `docs/`, one page each — the README stays a map:
 
 | page | what is in it |
 |---|---|
+| [docs/workspace-layout.md](./docs/workspace-layout.md) | the fixed workspace skeleton: what each folder is for, why `cases/` is flat, the two journals, the drift the audit reports |
 | [docs/conventions.md](./docs/conventions.md) | the `<case-dir-name>.foam` entry file, relative paths and the session workspace, the geometry-scale gate, 2D cases and the `empty` axis, multi-region (CHT) behaviour, custom `.so` libraries (`libPaths` / `env` / `libbin`) |
 | [docs/write-policy.md](./docs/write-policy.md) | what each mutating tool does by default and why: previews for physics, approval for `libs`/`functions`, `changeId` + `undo` |
 | [docs/security.md](./docs/security.md) | what the gates do, what they do not cover, `enforceToolRouting`, and the audited `openfoam_escalate` path |
